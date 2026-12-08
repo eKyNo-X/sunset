@@ -36,9 +36,10 @@ cp -r "$ROOT/tools/linux/portable" "$CACHE/tree-src/tools/linux/"
 
 podman build -q -t sunset-portable:22.04 -f "$ROOT/tools/linux/portable/Containerfile" "$ROOT/tools/linux/portable" >/dev/null
 # no GPU and no device passed in; low priority (game runs may be on the machine)
+DLSS="${SUNSET_PORTABLE_DLSS:-${SUNSET_DEPS:-}/dlss/310.9.16}"; DLSS_MOUNT=(); [ -f "$DLSS/LICENSE.txt" ] && DLSS_MOUNT=(-v "$DLSS:/build/dlss:ro")
 nice -n 19 podman run --rm --cpus "$JOBS" -e JOBS="$JOBS" -e PROFILE="$PROFILE" -e NAME="$NAME" \
   -v "$CACHE/tree-src:/build/src" -v "$SH:/build/shaders" -v "$CACHE/tree-src/tools/linux/vkd3d-proton:/build/patches:ro" \
-  -v "$CACHE:/build/cache" -v "$OUT:/build/out" -v "$REG:/cargo:O" \
+  -v "$CACHE:/build/cache" -v "$OUT:/build/out" -v "$REG:/cargo:O" "${DLSS_MOUNT[@]}" \
   sunset-portable:22.04 bash /build/src/tools/linux/portable/inside.sh
 tar -C "$OUT" -cf - "$NAME" | zstd -q -19 -T"$JOBS" -f -o "$OUT/$NAME.tar.zst"
 bash "$ROOT/tools/linux/portable/audit.sh" "$OUT/$NAME"

@@ -41,18 +41,18 @@ if ! done_ dxc; then step "DirectXShaderCompiler $DXC_TAG (long)"
   cp -L "$C/b-dxc/bin/dxc" "$P/bin/"; cp -L "$C/b-dxc"/lib/libdxcompiler.so* "$P/lib/"; cp -L "$C/b-dxc"/lib/libdxil.so* "$P/lib/" 2>/dev/null || true
   mark dxc; fi
 
-if ! done_ vkd3d; then step "vkd3d-proton ${VKD3D_COMMIT:0:7} + patches"
+if ! done_ vkd3d-interop; then step "vkd3d-proton ${VKD3D_COMMIT:0:7} + patches"
   if [ ! -d "$C/vkd3d-proton/.git" ]; then
     git init -q "$C/vkd3d-proton"; git -C "$C/vkd3d-proton" remote add origin https://github.com/HansKristian-Work/vkd3d-proton
     git -C "$C/vkd3d-proton" fetch -q --depth 1 origin "$VKD3D_COMMIT"; git -C "$C/vkd3d-proton" checkout -q FETCH_HEAD
     git -C "$C/vkd3d-proton" submodule update -q --init --recursive
   fi
-  git -C "$C/vkd3d-proton" checkout -q -- . && git -C "$C/vkd3d-proton" apply /build/patches/events.patch /build/patches/window-extent.patch
+  git -C "$C/vkd3d-proton" checkout -q -- . && git -C "$C/vkd3d-proton" apply /build/patches/events.patch /build/patches/window-extent.patch /build/patches/interop-sequence.patch
   rm -rf "$C/b-vkd3d"
   meson setup "$C/b-vkd3d" "$C/vkd3d-proton" --buildtype release -Denable_tests=false -Denable_trace=false >"$C/log/vkd3d.log"
   nice -n 15 ninja -C "$C/b-vkd3d" -j "$J" >>"$C/log/vkd3d.log" 2>&1 || { tail -30 "$C/log/vkd3d.log"; exit 1; }
   cp -L "$C/b-vkd3d/libs/d3d12/libvkd3d-proton-d3d12.so" "$C/b-vkd3d/libs/d3d12core/libvkd3d-proton-d3d12core.so" "$P/lib/"
-  mark vkd3d; fi
+  mark vkd3d-interop; fi
 
 export CARGO_HOME=/cargo RUSTUP_TOOLCHAIN=1.98.1 DXC="$P/bin/dxc" LD_LIBRARY_PATH="$P/lib"
 # gcc 11 refuses D3D12MemAlloc.h's member named like its type ("changes meaning"), which newer gcc accepts
@@ -85,12 +85,19 @@ cp -L "$P/lib/libSDL3.so.0" "$P/lib/libvulkan.so.1" "$D/lib/"
 for f in "$D"/lib/*.so*; do strip --strip-unneeded "$f"; patchelf --set-rpath '$ORIGIN' "$f"; done
 cp /build/src/tools/linux/portable/start.sh "$D/sunset-start"; cp /build/src/tools/linux/portable/README.txt "$D/README.txt"
 cp /build/src/LICENSE "$D/licenses/Sunset-GPL-3.0.txt"
+# NVIDIA DLSS (upscaler and frame generation), redistributed under the DLSS SDK licence as larp's package
+# does: in dlss/, which the engine finds beside its executable
+if [ -d /build/dlss ]; then
+  mkdir -p "$D/dlss"; cp -L /build/dlss/libnvidia-ngx-dlss.so.* /build/dlss/libnvidia-ngx-dlssg.so.* "$D/dlss/"
+  cp /build/dlss/LICENSE.txt "$D/licenses/NVIDIA-DLSS-SDK.txt"
+fi
 cp "$C/vkd3d-proton/LICENSE" "$D/licenses/vkd3d-proton-LGPL-2.1.txt"
 cp "$C/SDL/LICENSE.txt" "$D/licenses/SDL3-zlib.txt"
 cp "$C/Vulkan-Loader/LICENSE.txt" "$D/licenses/Vulkan-Loader-Apache-2.0.txt"
 cp "$C/DXC/LICENSE.TXT" "$D/licenses/DirectXShaderCompiler-LLVM.txt" 2>/dev/null || cp "$C/DXC/LICENSE.txt" "$D/licenses/DirectXShaderCompiler-LLVM.txt"
 { echo "Sunset Linux portable package $NAME"
   echo "source: $(cat /build/src/.portable-ref 2>/dev/null)  shaders: $(cat /build/shaders/.portable-ref 2>/dev/null)  profile: $PROFILE"
-  echo "vkd3d-proton $VKD3D_COMMIT + tools/linux/vkd3d-proton/{events,window-extent}.patch"
+  echo "vkd3d-proton $VKD3D_COMMIT + tools/linux/vkd3d-proton/{events,window-extent,interop-sequence}.patch"
+  [ -d "$D/dlss" ] && echo "NVIDIA DLSS $(ls "$D/dlss" | tr '\n' ' ')"
   echo "Vulkan-Loader $VULKAN_TAG, SDL $SDL_TAG, DirectXShaderCompiler $DXC_TAG, built on Ubuntu 22.04 (glibc 2.35)"; } > "$D/BUILD-INFO.txt"
 step "done"

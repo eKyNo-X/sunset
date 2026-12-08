@@ -7,8 +7,7 @@ Your own copy of the game is required; none is included.
 
 Contents: sunset, sunset-launcher, shader-replace/ (compiled replacement shaders),
 lib/ (vkd3d-proton with Sunset's patches, SDL3, Vulkan loader, DirectXShaderCompiler).
-DLSS is not included (NVIDIA licence terms): pick FSR in the launcher, or put NVIDIA's
-libnvidia-ngx-dlss*.so (DLSS SDK) in a dlss/ folder beside sunset.
+NVIDIA DLSS (upscaler and frame generation 2x) is in dlss/, under NVIDIA's DLSS SDK licence (licenses/).
 NixOS: prefer building from source (nix provides the libraries). To try this package there, enable
 programs.nix-ld with libstdc++ among its libraries and point Vulkan at NVIDIA's driver:
 VK_DRIVER_FILES=/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json ./sunset-start

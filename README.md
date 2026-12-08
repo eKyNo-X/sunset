@@ -79,8 +79,12 @@ cd launcher && cargo build --release
 ### Windows
 
 ```bash
+python tools/linux/vendor.py
 cargo build --profile fast -p sunset
 ```
+
+`vendor.py` makes `vendor/`, which the workspace's `[patch.crates-io]` names on every system; its changes keep
+the Windows code paths as they are.
 
 This is upstream's Windows build, renamed (Visual Studio Build Tools, the D3D12 Agility runtime,
 NVIDIA's and AMD's upscaler files). Sunset's own

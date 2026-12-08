@@ -23,7 +23,8 @@ done < <(find "$D" -type f)
 pub="$(dirname "$0")/../../sunset/publish.sh"
 pat=$(sed -n 's/.*grep -rIl -i -E "\(\/home[^"]*\)".*/\1/p' "$pub" 2>/dev/null)
 [ -n "$pat" ] || fail "no word list (tools/sunset/publish.sh): strings not checked"
-hits=$(find "$D" -type f | while IFS= read -r f; do strings -a "$f"; strings -a -el "$f"; done \
+# NVIDIA's DLSS libraries (dlss/) are shipped unmodified: their own application profile names are not ours
+hits=$(find "$D" -type f -not -path "$D/dlss/*" | while IFS= read -r f; do strings -a "$f"; strings -a -el "$f"; done \
   | grep -o -i -E "/nix/store${pat:+|$pat}" | grep -E '^([^A-Z]+|[^a-z]+|[A-Z][^A-Z]+)$' | sort | uniq -c | sort -rn | head -15)
 [ -z "$hits" ] || { fail "strings that must not be public:"; echo "$hits"; }
 miss=$(podman run --rm --network none -v "$D:/opt/sunset:ro" docker.io/library/ubuntu:22.04 \
