@@ -1,0 +1,13 @@
+[package]
+name = "sunset-linux-core"
+description = "Sunset Linux: the Win32 handle table, handle encodings and the thread's last error, shared by the Linux implementation crates."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

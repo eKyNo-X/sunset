@@ -1,0 +1,23 @@
+[package]
+name = "sunset-pipeline"
+description = "Offline conversion of user-supplied game data into host formats, with a content-addressed cache."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunset-core.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+tracing.workspace = true
+sunset-tracy.workspace = true
+
+[lints]
+workspace = true
+
+# Sunset Linux: the Linux implementations of the Win32 functions Sunset calls.
+[target.'cfg(unix)'.dependencies]
+sunset-linux = { workspace = true }
+sunset-linux-os = { workspace = true }

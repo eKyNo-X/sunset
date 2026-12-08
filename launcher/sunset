@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Starts the Sunset launcher with the libraries NixOS keeps outside the default paths (Wayland, EGL, xkbcommon).
+XKB=$(for d in /nix/store/*-libxkbcommon-[0-9]*[0-9]/lib; do f="$d/libxkbcommon.so.0"; [ "$(od -An -tx1 -j4 -N1 "$(readlink -f "$f")" 2>/dev/null | tr -d " ")" = 02 ] && echo "${d#*-libxkbcommon-} $d"; done | sort -V | tail -1 | cut -d" " -f2)   # 64-bit only
+export LD_LIBRARY_PATH="/run/opengl-driver/lib:/run/current-system/sw/lib${XKB:+:$XKB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$(dirname "$(readlink -f "$0")")/target/release/sunset-launcher" "$@"

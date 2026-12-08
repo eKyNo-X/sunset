@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# cargo for the native Linux build, from any directory: toolchain 1.98.1 (rust-toolchain.toml),
+# `--cfg sunset_linux`, this worktree's manifest, and the native dependencies' folder SUNSET_DEPS
+# (default: deps/ beside this repository; see README.md). Machine-specific settings can go in
+# tools/linux/dcargo.local (not tracked), read first.
+# Cargo reads .cargo/config.toml from the current directory only, so the
+# rustflags are passed here too. Usage: tools/linux/dcargo check --workspace
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+[ -f "$root/tools/linux/dcargo.local" ] && . "$root/tools/linux/dcargo.local"
+deps="${SUNSET_DEPS:-$root/../sunset-deps}"
+[ -d "$HOME/.rustup/toolchains/1.98.1-x86_64-unknown-linux-gnu/bin" ] && export PATH="$HOME/.rustup/toolchains/1.98.1-x86_64-unknown-linux-gnu/bin:$PATH"
+# post-merge: apps/sunset/build.rs compiles the replacement shaders (shaders/replace) with dxc;
+# the Linux one of the GPU lot's native deps unless DXC names another.
+export DXC="${DXC:-$(command -v dxc || echo "$deps/dxc/bin/dxc")}"
+# post-merge: crates/sunset-gpu/build.rs compiles D3D12 Memory Allocator against vkd3d-proton's
+# native headers: vkd3d_windows.h, and the generated ones of the build the runs load (SUNSET_LIB).
+export SUNSET_VKD3D_INCLUDE="${SUNSET_VKD3D_INCLUDE:-$deps/build/vkd3d-proton-events/include:$deps/vkd3d-proton-src/include}"
+# --error-limit=0: the linker (rust-lld) names every undefined symbol, not the first twenty:
+# the list is the census of the Win32 functions still to write.
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg sunset_linux -C target-feature=+cmpxchg16b -C link-arg=-Wl,--error-limit=0 ${SUNSET_RUSTFLAGS:-}"
+cmd="$1"
+shift
+exec cargo "$cmd" --manifest-path "$root/Cargo.toml" --target x86_64-unknown-linux-gnu "$@"

@@ -1,0 +1,18 @@
+[package]
+name = "sunset-linux"
+description = "Sunset Linux: links every Linux implementation crate into Sunset's binaries (Win32 symbols resolved at link time)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunset-linux-core.workspace = true
+sunset-linux-mem.workspace = true
+sunset-linux-rt.workspace = true
+sunset-linux-host.workspace = true
+sunset-linux-gfx.workspace = true
+
+[lints]
+workspace = true

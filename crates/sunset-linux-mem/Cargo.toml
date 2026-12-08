@@ -1,0 +1,26 @@
+[package]
+name = "sunset-linux-mem"
+description = "Sunset Linux: Win32 virtual memory on Linux (reservations, placeholders, sections, write watch, guard pages)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunset-linux-core.workspace = true
+libc = "0.2.191"
+tracing.workspace = true
+# The Win32 types and declarations this crate implements (the definitions here
+# must keep exactly these signatures: `api::tests::signatures_match_windows_sys`).
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true

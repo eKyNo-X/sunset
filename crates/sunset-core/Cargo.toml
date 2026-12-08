@@ -1,0 +1,26 @@
+[package]
+name = "sunset-core"
+description = "Shared plumbing: paths, the guard that keeps game data out of the source tree, logging."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[features]
+# Lets `SUNSET_LOG` enable debug and trace output.
+diagnostics = []
+
+[lints]
+workspace = true
+
+# Sunset Linux: the Linux implementations of the Win32 functions Sunset calls.
+[target.'cfg(unix)'.dependencies]
+sunset-linux = { workspace = true }
+sunset-linux-os = { workspace = true }

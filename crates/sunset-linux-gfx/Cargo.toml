@@ -1,0 +1,48 @@
+[package]
+name = "sunset-linux-gfx"
+description = "Sunset Linux: graphics and window on Linux (D3D12 through native vkd3d-proton, DXGI, DXC, SDL3 window and input)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunset-linux-core.workspace = true
+tracing.workspace = true
+# GDI text (crate::text): a pure-Rust rasteriser on installed fonts.
+ab_glyph = "0.2.32"
+ttf-parser = "0.25.1"
+windows-core.workspace = true
+# The COM interfaces this crate implements (DXGI, ID3DBlob, IDxcCompiler3) and the
+# D3D12 ones it calls; every feature here is already in sunset-gpu's set.
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D_Dxc",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+] }
+# The structures of the Win32 functions defined here, as Sunset's declarations see them.
+windows-sys = { workspace = true, features = [
+    "Wdk_Graphics_Direct3D",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Display",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_XboxController",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

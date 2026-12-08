@@ -1,0 +1,20 @@
+[package]
+name = "sunset-launcher"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Sunset launcher: settings, screen, controls and saves before each start"
+
+[workspace]
+
+[dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+egui_extras = { version = "0.31.1", default-features = false, features = ["image"] }
+
+[profile.release]
+opt-level = 2
+
+[features]
+# the developers' test bench, not part of this tree
+bench = []

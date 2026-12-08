@@ -1,0 +1,57 @@
+diff --git a/include/private/vkd3d_native_sync_handle.h b/include/private/vkd3d_native_sync_handle.h
+index 1e5eb62..c037b5a 100644
+--- a/include/private/vkd3d_native_sync_handle.h
++++ b/include/private/vkd3d_native_sync_handle.h
+@@ -44,6 +44,13 @@ static inline bool vkd3d_native_sync_handle_eq(vkd3d_native_sync_handle a, vkd3d
+ #endif
+ }
+ 
++#ifndef _WIN32
++/* Sunset Linux: a native host whose Win32 events are not eventfds (sunset-linux-rt's are
++ * table handles) sets this, and app events (SetEventOnCompletion) are signalled
++ * through it instead of a write() to the handle as an fd. */
++extern int (*vkd3d_native_event_signal)(void *handle);
++#endif
++
+ static inline vkd3d_native_sync_handle vkd3d_native_sync_handle_wrap(HANDLE os_handle,
+         enum vkd3d_native_sync_handle_type type)
+ {
+@@ -89,6 +96,8 @@ static inline int vkd3d_native_sync_handle_release(vkd3d_native_sync_handle hand
+     else
+         return -1;
+ #else
++    if (handle.type == VKD3D_NATIVE_SYNC_HANDLE_TYPE_EVENT && vkd3d_native_event_signal)
++        return vkd3d_native_event_signal((void *)(intptr_t)handle.fd) ? 0 : -1;
+     if (handle.type != VKD3D_NATIVE_SYNC_HANDLE_TYPE_NONE)
+     {
+         const uint64_t value = count;
+diff --git a/libs/d3d12core/main.c b/libs/d3d12core/main.c
+index fa299e3..8d73e02 100644
+--- a/libs/d3d12core/main.c
++++ b/libs/d3d12core/main.c
+@@ -1353,3 +1353,12 @@ HRESULT WINAPI DLLEXPORT D3D12GetInterface(REFCLSID rcslid, REFIID iid, void **d
+ /* Just expose the latest stable AgilitySDK version.
+  * This is actually exported as a UINT and not a function it seems. */
+ DLLEXPORT const UINT D3D12SDKVersion = D3D12_SDK_VERSION;
++
++#ifndef _WIN32
++/* Sunset Linux: the native host hands its SetEvent here (vkd3d_native_sync_handle.h). */
++extern int (*vkd3d_native_event_signal)(void *handle);
++DLLEXPORT void vkd3d_darnux_set_event_signal(int (*signal)(void *handle))
++{
++    vkd3d_native_event_signal = signal;
++}
++#endif
+diff --git a/libs/vkd3d/utils.c b/libs/vkd3d/utils.c
+index c62fb31..32e85ae 100644
+--- a/libs/vkd3d/utils.c
++++ b/libs/vkd3d/utils.c
+@@ -1964,3 +1964,8 @@ void d3d_destruction_notifier_notify(struct d3d_destruction_notifier *notifier)
+     notifier->callback_size = 0u;
+ }
+ 
++
++#ifndef _WIN32
++/* Sunset Linux: see vkd3d_native_sync_handle.h. */
++int (*vkd3d_native_event_signal)(void *handle);
++#endif

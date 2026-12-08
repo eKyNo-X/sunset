@@ -1,0 +1,117 @@
+diff --git a/libs/vkd3d/swapchain.c b/libs/vkd3d/swapchain.c
+index 14e8f01..c3cced8 100644
+--- a/libs/vkd3d/swapchain.c
++++ b/libs/vkd3d/swapchain.c
+@@ -173,6 +173,11 @@ struct dxgi_vk_swap_chain
+     UINT frame_latency_internal;
+     VkSurfaceKHR vk_surface;
+ 
++    /* Sunset Linux: the surface factory, kept to ask it the window's size where the
++     * surface has none (Wayland), and whether the extent came from it. */
++    IDXGIVkSurfaceFactory *surface_factory;
++    bool extent_from_window;
++
+     struct low_latency_state requested_low_latency_state;
+     bool low_latency_update_requested;
+ 
+@@ -553,6 +558,9 @@ static void dxgi_vk_swap_chain_cleanup_surface(struct dxgi_vk_swap_chain *chain)
+     const struct vkd3d_vk_device_procs *vk_procs = &chain->queue->device->vk_procs;
+     VK_CALL(vkDestroySurfaceKHR(chain->queue->device->vkd3d_instance->vk_instance,
+             chain->vk_surface, NULL));
++    if (chain->surface_factory)
++        IDXGIVkSurfaceFactory_Release(chain->surface_factory);
++    chain->surface_factory = NULL;
+     vkd3d_free(chain->properties.formats);
+     pthread_mutex_destroy(&chain->properties.lock);
+     pthread_mutex_destroy(&chain->timing.lock);
+@@ -1474,6 +1482,38 @@ static void dxgi_vk_swap_chain_update_wait_timing_capabilities(struct dxgi_vk_sw
+         chain->timing.present_stage = VK_PRESENT_STAGE_REQUEST_DEQUEUED_BIT_EXT;
+ }
+ 
++/* Sunset Linux: an optional interface of the surface factory giving the window's
++ * client size, for surfaces whose currentExtent is undefined (Wayland). */
++static const GUID IID_IDXGIVkSurfaceExtent = {0x0d4c7a32, 0x5b39, 0x4f6e, {0x9d, 0x3b, 0x8e, 0x4f, 0x1c, 0x2a, 0x6b, 0x70}};
++
++struct dxgi_vk_surface_extent_vtbl
++{
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(void *iface, REFIID riid, void **object);
++    ULONG (STDMETHODCALLTYPE *AddRef)(void *iface);
++    ULONG (STDMETHODCALLTYPE *Release)(void *iface);
++    HRESULT (STDMETHODCALLTYPE *GetSurfaceExtent)(void *iface, UINT *width, UINT *height);
++};
++
++struct dxgi_vk_surface_extent
++{
++    const struct dxgi_vk_surface_extent_vtbl *lpVtbl;
++};
++
++static bool dxgi_vk_swap_chain_query_window_extent(struct dxgi_vk_swap_chain *chain, UINT *width, UINT *height)
++{
++    struct dxgi_vk_surface_extent *extent = NULL;
++    HRESULT hr;
++
++    if (!chain->surface_factory ||
++            FAILED(IDXGIVkSurfaceFactory_QueryInterface(chain->surface_factory, &IID_IDXGIVkSurfaceExtent, (void **)&extent)) ||
++            !extent)
++        return false;
++
++    hr = extent->lpVtbl->GetSurfaceExtent(extent, width, height);
++    extent->lpVtbl->Release(extent);
++    return SUCCEEDED(hr) && *width && *height;
++}
++
+ static HRESULT dxgi_vk_swap_chain_create_surface(struct dxgi_vk_swap_chain *chain, IDXGIVkSurfaceFactory *pFactory)
+ {
+     const struct vkd3d_vk_device_procs *vk_procs = &chain->queue->device->vk_procs;
+@@ -1506,6 +1546,9 @@ static HRESULT dxgi_vk_swap_chain_create_surface(struct dxgi_vk_swap_chain *chai
+         return E_INVALIDARG;
+     }
+ 
++    IDXGIVkSurfaceFactory_AddRef(pFactory);
++    chain->surface_factory = pFactory;
++
+     pthread_mutex_init(&chain->properties.lock, NULL);
+     pthread_mutex_init(&chain->timing.lock, NULL);
+     return S_OK;
+@@ -2089,9 +2132,23 @@ static void dxgi_vk_swap_chain_recreate_swapchain_in_present_task(struct dxgi_vk
+     /* Sanity check, this cannot happen on Win32 surfaces, but could happen on Wayland. */
+     if (surface_caps.currentExtent.width == UINT32_MAX || surface_caps.currentExtent.height == UINT32_MAX)
+     {
+-        /* TODO: Can add extended interface to query surface size. */
+-        surface_caps.currentExtent.width = chain->desc.Width;
+-        surface_caps.currentExtent.height = chain->desc.Height;
++        UINT window_width, window_height;
++
++        /* Sunset Linux: the window's size from the surface factory, so the user's
++         * back buffer is stretched into the window as DXGI does. */
++        if (dxgi_vk_swap_chain_query_window_extent(chain, &window_width, &window_height))
++        {
++            surface_caps.currentExtent.width = window_width;
++            surface_caps.currentExtent.height = window_height;
++            chain->extent_from_window = true;
++            INFO("Presenting at the window's size (%u x %u), back buffers %u x %u.\n",
++                    window_width, window_height, chain->desc.Width, chain->desc.Height);
++        }
++        else
++        {
++            surface_caps.currentExtent.width = chain->desc.Width;
++            surface_caps.currentExtent.height = chain->desc.Height;
++        }
+     }
+ 
+     /* No format to present to yet. Can happen in transition states for HDR.
+@@ -2689,6 +2746,14 @@ static bool dxgi_vk_swap_chain_submit_blit(struct dxgi_vk_swap_chain *chain, uin
+ 
+ static void dxgi_vk_swap_chain_present_recreate_swapchain_if_required(struct dxgi_vk_swap_chain *chain)
+ {
++    UINT window_width, window_height;
++
++    /* Sunset Linux: nothing reports a resized Wayland window as out of date. */
++    if (chain->present.vk_swapchain && chain->extent_from_window &&
++            dxgi_vk_swap_chain_query_window_extent(chain, &window_width, &window_height) &&
++            (window_width != chain->present.backbuffer_width || window_height != chain->present.backbuffer_height))
++        chain->present.force_swapchain_recreation = true;
++
+     if (!chain->present.vk_swapchain || chain->present.force_swapchain_recreation)
+         dxgi_vk_swap_chain_recreate_swapchain_in_present_task(chain);
+ }

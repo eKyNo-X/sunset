@@ -1,0 +1,9 @@
+[env]
+# Tracy's client (`sunset-tracy`, feature `tracy`) without call stacks: the
+# layer asks for none, and on Windows their set-up loads every module's
+# symbols through DbgHelp and changes `_NT_SYMBOL_PATH`.
+TRACY_CLIENT_SYS_CXXFLAGS = "-DTRACY_NO_CALLSTACK"
+
+# Sunset Linux: the native Linux build takes Sunset's Windows code paths (tools/linux/widen-cfg.py).
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["--cfg", "sunset_linux", "-C", "target-feature=+cmpxchg16b"]

@@ -1,0 +1,26 @@
+name: Suggestion
+description: An idea for Sunset.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "No game titles, publishers, characters or places, please (write \"the game\")."
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is missing or painful today, and for whom.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would change. Links to another project's code or PR are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways you thought of, if any.

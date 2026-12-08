@@ -1,0 +1,99 @@
+diff --git a/libs/vkd3d/command.c b/libs/vkd3d/command.c
+index c97af6a..36500ee 100644
+--- a/libs/vkd3d/command.c
++++ b/libs/vkd3d/command.c
+@@ -2355,6 +2355,38 @@ static bool d3d12_command_list_allows_new_sequence(struct d3d12_command_list *li
+     return list->dgc_batch.draws_count == 0 && list->cmd.active_non_inline_running_queries == 0;
+ }
+ 
++/* sunset_linux: with VK_EXT_descriptor_heap, an application resource heap bound in a command buffer makes
++ * NVIDIA's NGX (DLSS) kernels recorded after it read and write nothing: Vulkan interop gets a fresh
++ * command buffer, where no heap is bound, whenever one is bound in the current one. The heaps are bound
++ * again at the next draw or dispatch (global_heap_dirty). Fails where the list cannot split. */
++HRESULT d3d12_command_list_begin_interop_sequence(struct d3d12_command_list *list)
++{
++    VkCommandBuffer old = list->cmd.vk_command_buffer;
++
++    if (!d3d12_device_use_descriptor_heap(list->device) || list->descriptor_heap.buffers.global_heap_dirty)
++    {
++        ERR("sunset_linux interop: no split (heap mode %d, heap dirty %d).\n", d3d12_device_use_descriptor_heap(list->device),
++                d3d12_device_use_descriptor_heap(list->device) ? list->descriptor_heap.buffers.global_heap_dirty : -1);
++        return S_OK;
++    }
++
++    if (!d3d12_command_list_allows_new_sequence(list))
++    {
++        WARN("Cannot split for Vulkan interop: a scoped query is running.\n");
++        return E_FAIL;
++    }
++
++    d3d12_command_list_begin_new_sequence(list, false);
++    if (list->cmd.vk_command_buffer == old)
++    {
++        WARN("Cannot split for Vulkan interop.\n");
++        return E_FAIL;
++    }
++    ERR("sunset_linux interop: split, command buffer %p -> %p (sequence %u).\n", (void *)old,
++            (void *)list->cmd.vk_command_buffer, list->cmd.iteration_count);
++    return S_OK;
++}
++
+ static void d3d12_command_list_consider_new_sequence(struct d3d12_command_list *list)
+ {
+ #ifdef VKD3D_ENABLE_PROFILING
+@@ -25914,6 +25946,11 @@ static void d3d12_command_queue_execute(struct d3d12_command_queue *command_queu
+                 WARN("Performing a fallback copy queue submit. Bad perf :(\n");
+             }
+         }
++        else if (getenv("DARNUX_SPLIT_SUBMITS"))
++        {
++            /* sunset_linux experiment: every command buffer its own submission. */
++            vr = d3d12_command_queue_submit_split_locked(command_queue->device, vk_queue, num_submits, submit_desc);
++        }
+         else if ((vr = VK_CALL(vkQueueSubmit2(vk_queue, num_submits, submit_desc, VK_NULL_HANDLE))) < 0)
+         {
+             ERR("Failed to submit queue(s), vr %d.\n", vr);
+diff --git a/libs/vkd3d/device_vkd3d_ext.c b/libs/vkd3d/device_vkd3d_ext.c
+index 18f8998..a0824f7 100644
+--- a/libs/vkd3d/device_vkd3d_ext.c
++++ b/libs/vkd3d/device_vkd3d_ext.c
+@@ -1131,6 +1131,7 @@ static HRESULT STDMETHODCALLTYPE d3d12_dxvk_interop_device_BeginVkCommandBufferI
+         ID3D12CommandList *pCmdList, VkCommandBuffer *cmdBuf)
+ {
+     struct d3d12_command_list *cmd_list;
++    HRESULT hr;
+     cmd_list = d3d12_command_list_from_iface(pCmdList);
+ 
+     if (!cmd_list)
+@@ -1147,6 +1148,9 @@ static HRESULT STDMETHODCALLTYPE d3d12_dxvk_interop_device_BeginVkCommandBufferI
+     d3d12_command_list_decay_tracked_state(cmd_list);
+     d3d12_command_list_invalidate_all_state(cmd_list);
+ 
++    if (FAILED(hr = d3d12_command_list_begin_interop_sequence(cmd_list)))
++        return hr;
++
+     *cmdBuf = cmd_list->cmd.vk_command_buffer;
+ 
+     return S_OK;
+diff --git a/libs/vkd3d/vkd3d_private.h b/libs/vkd3d/vkd3d_private.h
+index 058cad1..ad4dadf 100644
+--- a/libs/vkd3d/vkd3d_private.h
++++ b/libs/vkd3d/vkd3d_private.h
+@@ -2837,6 +2837,7 @@ uint32_t d3d12_command_allocator_allocate_meta_index(
+ 
+ struct d3d12_command_list *d3d12_command_list_from_iface(ID3D12CommandList *iface);
+ void d3d12_command_list_decay_tracked_state(struct d3d12_command_list *list);
++HRESULT d3d12_command_list_begin_interop_sequence(struct d3d12_command_list *list);
+ 
+ struct vkd3d_scratch_allocation
+ {
+@@ -3290,7 +3291,8 @@ enum
+     VKD3D_COMMAND_BUFFER_SUBMIT_INFO_DEVICE_MASK_FALLBACK_QUEUE = 1u << 0,
+ };
+ 
+-#define VKD3D_MAX_COMMAND_LIST_SEQUENCES 2
++/* sunset_linux: room for an interop sequence or two beside the DGC split. */
++#define VKD3D_MAX_COMMAND_LIST_SEQUENCES 8
+ 
+ #define VKD3D_COMMAND_COST_LOW              (1u)
+ #define VKD3D_COMMAND_COST_HIGH             (16u)

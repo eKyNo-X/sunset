@@ -1,0 +1,75 @@
+name: Bug report
+description: A crash, a picture problem, a slowdown or anything that does not work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Rules: legally obtained games only, and **no game titles, publishers,
+        characters or places** anywhere (write "the game"). Never attach game files, dumps or keys.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From the start of the game or a save. Say whether it happens every time.
+      placeholder: "1. Start with ...\n2. ...\n3. The game closes after about 5 minutes."
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Sunset build
+      description: The commit or release (shown at the top of the launcher, or in play.log).
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Linux, Windows]
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution or Windows version, kernel
+      placeholder: "Ubuntu 24.04, kernel 6.14 / Windows 11 24H2"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: GPU and driver, CPU, RAM
+      placeholder: "RTX 4070 Ti SUPER 16 GB, NVIDIA 620.73, i9-12900K, 64 GB"
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings
+      description: Resolution and aspect, upscaler and mode, frame generation, ray tracing, any SUNSET_* switches.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Attach the zip from the F1 menu or `sunset zip-logs` (check it for personal information first). On Linux, add the `NVRM: Xid` lines of `journalctl -k` for a GPU crash.
+    validations:
+      required: true
+  - type: checkboxes
+    id: legal
+    attributes:
+      label: Checks
+      options:
+        - label: I play a game I own, dumped from my own console.
+          required: true
+        - label: I searched the open issues and the known issues of the README.
+          required: true

@@ -1,0 +1,17 @@
+[package]
+name = "sunset-linux-os"
+description = "Sunset Linux: the std::os::windows items Sunset uses, implemented for Linux."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunset-linux-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

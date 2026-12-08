@@ -1,0 +1,40 @@
+[package]
+name = "sunset-linux-host"
+description = "Sunset Linux: the Win32 system surface on Linux (files, system information, processes, CRT and kernel32 for the title)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunset-linux-core.workspace = true
+libc = "0.2.191"
+tracing.workspace = true
+# Types and constants only (exact layouts); every function it declares that this crate
+# defines is defined here, `#[unsafe(no_mangle)]`. Features: a subset of the workspace's.
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_Kernel",
+    "Win32_System_Performance",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
