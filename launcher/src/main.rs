@@ -91,6 +91,10 @@ fn binaries() -> Vec<String> {
     if bench() { return bench::binaries(); }
     {
         let mut v: Vec<String> = config("bin").into_iter().collect();
+        // a package's layout (tools/linux/portable-build.sh): sunset beside the launcher
+        if let Some(p) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("sunset"))).filter(|p| p.is_file()) {
+            v.push(p.display().to_string());
+        }
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         for profile in ["fast", "release"] {
             let p = root.join("target/x86_64-unknown-linux-gnu").join(profile).join("sunset");
@@ -183,10 +187,12 @@ fn build_lines(bin: &str) -> Vec<String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
     let upstream = git(&["log", "-1", "--format=%s", "amont/larp-sunset"]);
     let upstream = upstream.split(" (").next().unwrap_or("").to_owned();
-    let mut v = vec![
-        format!("{:<10}{}", i18n::t("hdr_binary"), short(bin)),
-        format!("{:<10}{} ({})", i18n::t("hdr_branch"), git(&["rev-parse", "--abbrev-ref", "HEAD"]), git(&["log", "-1", "--format=%h %cd", "--date=format:%d/%m %H:%M"])),
-    ];
+    let mut v = vec![format!("{:<10}{}", i18n::t("hdr_binary"), short(bin))];
+    // the branch, where the launcher runs from a clone (not in a package)
+    let branch = git(&["rev-parse", "--abbrev-ref", "HEAD"]);
+    if !branch.is_empty() {
+        v.push(format!("{:<10}{branch} ({})", i18n::t("hdr_branch"), git(&["log", "-1", "--format=%h %cd", "--date=format:%d/%m %H:%M"])));
+    }
     // the upstream commit the tree is aligned on, where the upstream branch is there (developers' clones)
     if !upstream.is_empty() { v.push(format!("{:<10}{upstream}", i18n::t("hdr_engine"))); }
     v.push(format!("{:<10}{}", i18n::t("hdr_base"), i18n::t("hdr_base_value")));
@@ -360,8 +366,10 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 fn default_libs() -> String {
     #[cfg(feature = "bench")]
     return bench::libs();
+    // a package's layout (tools/linux/portable-build.sh): lib/ beside the launcher
     #[cfg(not(feature = "bench"))]
-    String::new()
+    std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("lib"))).filter(|d| d.is_dir())
+        .map(|d| d.display().to_string()).unwrap_or_default()
 }
 
 struct App {
