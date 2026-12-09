@@ -4291,10 +4291,18 @@ fn null_view_desc() -> D3D12_SHADER_RESOURCE_VIEW_DESC {
 ///
 /// A list's slots keep nothing (the list holds what they show): what
 /// another user of the slots kept goes here, not when the slot is next
-/// written. It is taken while the slots still read taken and `next` is
-/// held: once they read free, another taker may get them and keep its own
-/// resources there, which a later take here would retire from under it.
-/// Only slots that were taken are emptied.
+/// written. It is taken while the slots still read taken: once they read
+/// free, another taker may get them and keep its own resources there, which
+/// a later take here would retire from under it. Only slots that were taken
+/// are emptied.
+///
+/// `next` is held twice, briefly, not over the taking (Darner's
+/// `DARNER_KEPT_APART`, 65fd27b7): the first hold notes which slots are
+/// taken, the kept resources are taken with the lock free (the slots still
+/// read taken, so no one is handed them meanwhile), and the second hold
+/// marks them free. The threads translating lists ask `next` for slots at
+/// every table they make; Darner measured nine tenths of that time waiting
+/// for this lock while a batch was given back under it.
 fn give_back<T>(
     next: &Mutex<(u32, Vec<bool>)>,
     kept: &[Mutex<Option<T>>],
@@ -4304,26 +4312,33 @@ fn give_back<T>(
     n: u32,
     given: impl FnOnce(u32),
 ) -> Vec<T> {
-    let mut old = Vec::new();
-    let mut guard = next.lock().unwrap_or_else(|e| e.into_inner());
     let end = at.saturating_add(n).min(dynamic) as usize;
-    if let Some(slots) = guard.1.get_mut(at as usize..end) {
-        let mut count = 0;
-        for (i, taken) in slots.iter_mut().enumerate() {
-            if !*taken {
-                continue;
-            }
-            count += 1;
-            let index = (base as usize).saturating_add(at as usize + i);
-            if let Some(slot) = kept.get(index)
-                && let Some(resource) = slot.lock().unwrap_or_else(|e| e.into_inner()).take()
-            {
-                old.push(resource);
-            }
-            *taken = false;
+    let taken: Vec<usize> = {
+        let guard = next.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(slots) = guard.1.get(at as usize..end) else {
+            return Vec::new();
+        };
+        slots.iter().enumerate().filter(|(_, t)| **t).map(|(i, _)| at as usize + i).collect()
+    };
+    let mut old = Vec::new();
+    for &slot in &taken {
+        if let Some(cell) = kept.get((base as usize).saturating_add(slot))
+            && let Some(resource) = cell.lock().unwrap_or_else(|e| e.into_inner()).take()
+        {
+            old.push(resource);
         }
-        given(count);
     }
+    let mut guard = next.lock().unwrap_or_else(|e| e.into_inner());
+    let mut count = 0;
+    for &slot in &taken {
+        if let Some(t) = guard.1.get_mut(slot)
+            && *t
+        {
+            *t = false;
+            count += 1;
+        }
+    }
+    given(count);
     drop(guard);
     old
 }

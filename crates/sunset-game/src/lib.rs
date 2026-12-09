@@ -23,6 +23,15 @@ pub mod settings;
 pub mod sgd5;
 pub mod subrender;
 
+/// A single machine-code patch within a known build image.
+#[derive(Debug, Clone, Copy)]
+pub struct CodePatch {
+    pub name: &'static str,
+    pub rva: usize,
+    pub expect: &'static [u8],
+    pub write: &'static [u8],
+}
+
 /// A specific build of the title executable we know how to run.
 #[derive(Debug, Clone, Copy)]
 pub struct KnownBuild {
@@ -32,6 +41,8 @@ pub struct KnownBuild {
     pub blake3: &'static str,
     /// Checked offsets for the button prompt hook.
     pub key_prompts: prompts::HookOffsets,
+    /// Title spatial denoisers for RT reflections replaced by DLSS Ray Reconstruction.
+    pub denoiser_filters: &'static [CodePatch],
 }
 
 /// Builds we support.
@@ -42,6 +53,20 @@ pub const KNOWN_BUILDS: &[KnownBuild] = &[KnownBuild {
         movie_address_builder: prompts::PointerOffset(0x62f_3388),
         string_assign: prompts::CodeOffset(0xeb_ba60),
     },
+    denoiser_filters: &[
+        CodePatch {
+            name: "reflections: spatial filter off",
+            rva: 0x15e_b674,
+            expect: &[0x0f, 0x97, 0x05, 0xdd, 0x28, 0x56, 0x05],
+            write: &[0xc6, 0x05, 0xdd, 0x28, 0x56, 0x05, 0x00],
+        },
+        CodePatch {
+            name: "reflections: blur count 0",
+            rva: 0x1ee_d726,
+            expect: &[0x8b, 0x8d, 0x38, 0x01, 0x00, 0x00],
+            write: &[0x31, 0xc9, 0x0f, 0x1f, 0x40, 0x00],
+        },
+    ],
 }];
 
 /// Looks up a build by the BLAKE3 hash of its executable.
@@ -49,4 +74,19 @@ pub fn identify(blake3_hex: &str) -> Option<&'static KnownBuild> {
     KNOWN_BUILDS
         .iter()
         .find(|b| b.blake3.eq_ignore_ascii_case(blake3_hex))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn denoiser_patches_match_lengths() {
+        for build in KNOWN_BUILDS {
+            for patch in build.denoiser_filters {
+                assert!(!patch.write.is_empty(), "{}", patch.name);
+                assert_eq!(patch.expect.len(), patch.write.len(), "{}", patch.name);
+            }
+        }
+    }
 }

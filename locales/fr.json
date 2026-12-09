@@ -9,7 +9,7 @@
         "fr-LU"
     ],
     "messages": {
-        "advisor.nv_heap_fix": "[advisor] Corrigez une fois depuis PowerShell administrateur : sunset.exe nv-profile --mb 2048",
+        "advisor.nv_heap_fix": "[advisor] Corrigez une fois depuis PowerShell administrateur : {0}",
         "advisor.nv_heap_warn": "[advisor] Le tas de shaders NVIDIA est à 512 Mio par défaut (risque de plantage Device Lost 0x887A0005).",
         "advisor.ram_below_rated": "[advisor] La RAM fonctionne à {0} MT/s (nominale {1} MT/s — XMP/EXPO semble désactivé dans le BIOS).",
         "controls.about.keyboard_driving": "Activée, W/S contrôlent l'accélérateur et le frein des voitures, bateaux et motos. Redémarrage du jeu requis.",
@@ -333,6 +333,8 @@
         "setting.people_texture_limit.label": "Textures personnages",
         "setting.pom_quality.about": "Qualité du Parallax Occlusion Mapping.",
         "setting.pom_quality.label": "Qualité POM",
+        "setting.ray_reconstruction.about": "DLSS Ray Reconstruction denoises ray-traced reflections and shadows in place of the title's own spatial filters using G-buffer guides. NVIDIA cards (requires the DLSS ray reconstruction library (dlss folder)).",
+        "setting.ray_reconstruction.label": "Ray Reconstruction",
         "setting.reflection_quality.about": "Qualité des reflets.",
         "setting.reflection_quality.label": "Qualité reflets",
         "setting.reflex.about": "Démarre la logique de jeu au plus tard pour réduire la latence. Boost maintient l'horloge max (NVIDIA).",

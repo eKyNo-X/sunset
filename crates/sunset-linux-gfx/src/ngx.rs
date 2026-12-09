@@ -56,9 +56,10 @@
 //!   model (`libnvidia-ngx-dlssg.so.*`, NVIDIA's SDK) is searched where the
 //!   SR one is. The one D3D12-only value, `DLSSG.BackbufferFormat` (a
 //!   `DXGI_FORMAT`), is given to NGX as the matching `VkFormat` at
-//!   `CreateFeature`. Ray reconstruction needs a model NixOS breaks the
-//!   signature of: its `CreateFeature` answers `FeatureNotSupported`, and
-//!   the capability parameters say it is not available.
+//!   `CreateFeature`. Ray Reconstruction (feature 13, `libnvidia-ngx-dlssd.so.*`)
+//!   is passed to NGX as the others; its named guides are D3D12 resources
+//!   like the rest. (An earlier note: a model NixOS breaks the signature of
+//!   answered `FeatureNotSupported`; NGX's capability answer now says it.)
 //! - **Descriptor heap**: with vkd3d-proton's `VK_EXT_descriptor_heap`
 //!   path (its default on this driver since de580e7), DLSS's kernels write
 //!   nothing once any application heap has been bound on the device, in an
@@ -109,6 +110,9 @@ const NGX_INVALID_PARAMETER: u32 = 0xBAD0_0005;
 const NGX_NOT_INITIALIZED: u32 = 0xBAD0_0007;
 const FEATURE_SUPER_SAMPLING: i32 = 1;
 const FEATURE_FRAME_GENERATION: i32 = 11;
+/// Ray Reconstruction (`NVSDK_NGX_Feature_SuperSamplingDenoising`): its model is
+/// `libnvidia-ngx-dlssd.so.*` (NVIDIA's SDK), searched where the SR one is.
+const FEATURE_RAY_RECONSTRUCTION: i32 = 13;
 
 fn succeeded(result: u32) -> bool {
     result & 0xFFF0_0000 != 0xBAD0_0000
@@ -743,10 +747,11 @@ unsafe extern "C" fn get_d3d12(this: *const Params, name: *const c_char, out: *m
     }
 }
 
-/// Capability names of features this layer does not run.
-fn not_run(name: &CStr) -> bool {
-    let n = name.to_bytes();
-    n.starts_with(b"SuperSamplingDenoising.") && n.ends_with(b".Available")
+/// Capability names of features this layer does not run (none since Ray
+/// Reconstruction runs: NGX's own answer is passed on, and says whether its
+/// model was found and accepted).
+fn not_run(_name: &CStr) -> bool {
+    false
 }
 
 /// The `VkFormat` of a window format a D3D12 caller names for frame
@@ -1097,8 +1102,8 @@ pub unsafe extern "C" fn destroy_parameters(params: Ptr) -> u32 {
 /// `NVSDK_NGX_D3D12_CreateFeature(list, feature, params, handle)`.
 pub unsafe extern "C" fn create_feature(list: Ptr, feature: i32, params: Ptr, handle: *mut Ptr) -> u32 {
     let Ok(core) = core() else { return NGX_NOT_INITIALIZED };
-    if feature != FEATURE_SUPER_SAMPLING && feature != FEATURE_FRAME_GENERATION {
-        tracing::info!(feature, "NGX: a feature other than Super Resolution or frame generation asked for; not run on this layer");
+    if feature != FEATURE_SUPER_SAMPLING && feature != FEATURE_FRAME_GENERATION && feature != FEATURE_RAY_RECONSTRUCTION {
+        tracing::info!(feature, "NGX: a feature other than Super Resolution, Ray Reconstruction or frame generation asked for; not run on this layer");
         return NGX_FEATURE_NOT_SUPPORTED;
     }
     if list.is_null() || params.is_null() || handle.is_null() {
@@ -1317,7 +1322,7 @@ mod tests {
     #[test]
     fn capability_names() {
         assert!(!not_run(c"FrameGeneration.Available"));
-        assert!(not_run(c"SuperSamplingDenoising.Available"));
+        assert!(!not_run(c"SuperSamplingDenoising.Available"));
         assert!(!not_run(c"SuperSampling.Available"));
     }
 

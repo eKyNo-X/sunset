@@ -6,7 +6,7 @@
         "it-CH"
     ],
     "messages": {
-        "advisor.nv_heap_fix": "[advisor] Correggilo una volta da un PowerShell come amministratore: sunset.exe nv-profile --mb 2048",
+        "advisor.nv_heap_fix": "[advisor] Correggilo una volta da un PowerShell come amministratore: {0}",
         "advisor.nv_heap_warn": "[advisor] La memoria shader di NVIDIA è al valore predefinito di 512 MiB (può causare crash 0x887A0005 Device Lost).",
         "advisor.ram_below_rated": "[advisor] La RAM del desktop funziona a {0} MT/s (nominali {1} MT/s: XMP/EXPO sembra disattivato nel BIOS).",
         "controls.about.keyboard_driving": "Quando è attivo, W/S controllano acceleratore e freno in auto, barche e moto. Richiede il riavvio del gioco.",
@@ -310,6 +310,8 @@
         "setting.local_shadow_quality.label": "Qualità delle ombre locali",
         "setting.object_detail_distance.about": "Scala di distanza del dettaglio degli oggetti.",
         "setting.object_detail_distance.label": "Distanza del dettaglio degli oggetti",
+        "setting.ray_reconstruction.about": "DLSS Ray Reconstruction rimuove il rumore dai riflessi con ray tracing al posto del filtro spaziale del titolo usando le guide del G-buffer. Schede NVIDIA (richiede the DLSS ray reconstruction library (dlss folder)).",
+        "setting.ray_reconstruction.label": "Ray Reconstruction",
         "setting.texture_level_bias.about": "Scostamento del livello delle texture aggiunto a mano (sotto 0 più nitido, sopra 0 più sfocato).",
         "setting.texture_level_bias.label": "Scostamento livello texture",
         "setting.map_msaa.about": "Multisampling della mappa.",

@@ -86,10 +86,11 @@ cp -L "$P/lib/libSDL3.so.0" "$P/lib/libvulkan.so.1" "$D/lib/"
 for f in "$D"/lib/*.so*; do strip --strip-unneeded "$f"; patchelf --set-rpath '$ORIGIN' "$f"; done
 cp /build/src/tools/linux/portable/start.sh "$D/sunset-start"; cp /build/src/tools/linux/portable/README.txt "$D/README.txt"
 cp /build/src/LICENSE "$D/licenses/Sunset-GPL-3.0.txt"
-# NVIDIA DLSS (upscaler and frame generation), redistributed under the DLSS SDK licence as larp's package
+# NVIDIA DLSS (upscaler, frame generation and ray reconstruction), redistributed under the DLSS SDK licence as larp's package
 # does: in dlss/, which the engine finds beside its executable
 if [ -d /build/dlss ]; then
   mkdir -p "$D/dlss"; cp -L /build/dlss/libnvidia-ngx-dlss.so.* /build/dlss/libnvidia-ngx-dlssg.so.* "$D/dlss/"
+  cp -L /build/dlss/libnvidia-ngx-dlssd.so.* "$D/dlss/" 2>/dev/null || true   # ray reconstruction, where the SDK copy has it
   cp /build/dlss/LICENSE.txt "$D/licenses/NVIDIA-DLSS-SDK.txt"
 fi
 cp "$C/vkd3d-proton/LICENSE" "$D/licenses/vkd3d-proton-LGPL-2.1.txt"

@@ -7,7 +7,7 @@
         "es-419"
     ],
     "messages": {
-        "advisor.nv_heap_fix": "[asesor] Arréglalo una vez desde un PowerShell de administrador: sunset.exe nv-profile --mb 2048",
+        "advisor.nv_heap_fix": "[asesor] Arréglalo una vez desde un PowerShell de administrador: {0}",
         "advisor.nv_heap_warn": "[asesor] La memoria de shaders de NVIDIA está en 512 MiB por defecto (puede causar cierres 0x887A0005 Device Lost).",
         "advisor.ram_below_rated": "[asesor] La RAM funciona a {0} MT/s (su valor es {1} MT/s; XMP/EXPO parece desactivado en la BIOS).",
         "controls.about.keyboard_driving": "Al activarla, W/S controlan el acelerador y el freno en coches, barcos y motos. Requiere reiniciar el juego.",
@@ -331,6 +331,8 @@
         "setting.people_texture_limit.label": "Límite de textura de personas",
         "setting.pom_quality.about": "Calidad del mapeado de oclusión por paralaje.",
         "setting.pom_quality.label": "Calidad de oclusión por paralaje",
+        "setting.ray_reconstruction.about": "DLSS Ray Reconstruction denoises ray-traced reflections and shadows in place of the title's own spatial filters using G-buffer guides. NVIDIA cards (requires the DLSS ray reconstruction library (dlss folder)).",
+        "setting.ray_reconstruction.label": "Ray Reconstruction",
         "setting.reflection_quality.about": "Calidad de los reflejos.",
         "setting.reflection_quality.label": "Calidad de reflejos",
         "setting.reflex.about": "El controlador empieza cada fotograma lo más tarde que la tarjeta lo admite, así lo que hace el mando se ve antes. Máximo también mantiene la tarjeta a su reloj más alto. Tarjetas NVIDIA.",

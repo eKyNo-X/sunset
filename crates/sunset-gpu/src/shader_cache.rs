@@ -77,6 +77,8 @@ fn build() -> &'static [u8; 32] {
         // And whether the host is NVIDIA's, whose graphics stages read user
         // data at rows the driver cannot know (`sunset_shader::emit::USER_ZERO`).
         hash.update(&[u8::from(sunset_shader::emit::host_nvidia())]);
+        // And whether functions return from one block (under Wine).
+        hash.update(&[u8::from(sunset_shader::emit::single_return())]);
         // So are the switches a translation reads: without them here a
         // run with a translator switch set is served the translations an
         // earlier run of the same executable cached with the switch unset.
@@ -491,6 +493,7 @@ fn scoped_rules_invalidation_preserves_unaffected_cache_entries() {
 
     let stub = |tag: u8| -> HostShader {
         HostShader {
+            code_table: Vec::new(),
             stage: HwStage::Cs,
             dxil: vec![0x44, 0x58, 0x42, 0x43, tag],
             user_data: Vec::new(),

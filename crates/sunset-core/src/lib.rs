@@ -4,6 +4,7 @@
 //! * [`policy`]: the runtime half of rule #1, refusing to write
 //!   game-derived data into the source tree.
 //! * [`logging`]: one tracing setup for all binaries.
+//! * [`runinfo`]: facts about the run that the log's summaries repeat.
 
 // Sunset Linux: on Linux the Win32 implementations are linked in, and
 // `crate::os_windows` stands for `std::os::windows` (tools/linux/widen-cfg.py).
@@ -21,6 +22,7 @@ pub mod i18n;
 pub mod logging;
 pub mod pad;
 pub mod policy;
+pub mod runinfo;
 pub mod switch;
 
 pub use config::Config;

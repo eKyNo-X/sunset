@@ -3,12 +3,15 @@
 //! bottom with their actions. Choices are written where the game reads them (settings.ini,
 //! menu_style.ini, sunset-settings.txt), then `sunset play` starts.
 //! Every choice stays changeable in game (F1).
+#![cfg_attr(windows, windows_subsystem = "windows")]
 use eframe::egui::{self, Color32, RichText};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
 mod i18n;
+mod os;
+use os::{copy_tree, desktop_azerty, open_folder, stamp, when_text};
 /// The developers' test bench (left out of the public tree by tools/sunset/publish.sh).
 #[cfg(feature = "bench")]
 mod bench;
@@ -39,7 +42,7 @@ const CONTROLS: &[(&str, &str)] = &[("mnk", "mnk"), ("pad", "pad"), ("auto", "Au
 
 /// The frame generation counts this card can take, by its name (RTX 50: up to 6x).
 fn frame_gens() -> &'static [(&'static str, &'static str)] {
-    let name = std::process::Command::new("nvidia-smi").args(["--query-gpu=name", "--format=csv,noheader"]).output()
+    let name = os::command("nvidia-smi").args(["--query-gpu=name", "--format=csv,noheader"]).output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     if name.contains("RTX 50") { FRAME_GENS_50 } else { FRAME_GENS }
 }
@@ -55,16 +58,15 @@ fn bench_exists() -> bool {
     false
 }
 
-fn home_dir() -> PathBuf { PathBuf::from(std::env::var("HOME").unwrap_or_default()) }
 /// The launcher's own settings (`key=value` lines).
-fn config_path() -> PathBuf { home_dir().join(".config/sunset/launcher.ini") }
+fn config_path() -> PathBuf { os::config_dir().join("launcher.ini") }
 fn config(key: &str) -> Option<String> { ini_get(&config_path(), key).filter(|v| !v.is_empty()) }
 fn set_config(key: &str, value: &str) {
     let _ = std::fs::create_dir_all(config_path().parent().unwrap());
     let _ = flat_set(&config_path(), key, value);
 }
 /// The profile Sunset plays with on its own: data, settings, caches and logs.
-fn own_home() -> PathBuf { config("home").map(PathBuf::from).unwrap_or_else(|| home_dir().join(".local/share/sunset")) }
+fn own_home() -> PathBuf { config("home").map(PathBuf::from).unwrap_or_else(os::data_home) }
 
 fn user_home() -> PathBuf {
     #[cfg(feature = "bench")]
@@ -92,20 +94,18 @@ fn binaries() -> Vec<String> {
     #[cfg(feature = "bench")]
     if bench() { return bench::binaries(); }
     {
-        let mut v: Vec<String> = config("bin").into_iter().collect();
+        // the one remembered, while it still exists (a package moved or deleted leaves a stale path)
+        let mut v: Vec<String> = config("bin").into_iter().filter(|p| Path::new(p).is_file()).collect();
         // a package's layout (tools/linux/portable-build.sh): sunset beside the launcher
-        if let Some(p) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("sunset"))).filter(|p| p.is_file()) {
+        if let Some(p) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join(os::GAME_BIN))).filter(|p| p.is_file()) {
             v.push(p.display().to_string());
         }
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         for profile in ["fast", "release"] {
-            let p = root.join("target/x86_64-unknown-linux-gnu").join(profile).join("sunset");
+            let p = os::dev_build(&root, profile);
             if p.is_file() { v.push(p.canonicalize().unwrap_or(p).display().to_string()); }
         }
-        if let Ok(o) = Command::new("sh").args(["-c", "command -v sunset"]).output() {
-            let p = String::from_utf8_lossy(&o.stdout).trim().to_owned();
-            if !p.is_empty() { v.push(p); }
-        }
+        if let Some(p) = os::on_path() { v.push(p); }
         v.dedup();
         v
     }
@@ -185,7 +185,7 @@ fn save_sets() -> Vec<SaveSet> {
 
 /// The build shown in the header: the binary, and Sunset's branch with the upstream commit it is aligned on.
 fn build_lines(bin: &str) -> Vec<String> {
-    let git = |args: &[&str]| Command::new("git").arg("-C").arg(concat!(env!("CARGO_MANIFEST_DIR"), "/..")).args(args).output().ok()
+    let git = |args: &[&str]| os::command("git").arg("-C").arg(concat!(env!("CARGO_MANIFEST_DIR"), "/..")).args(args).output().ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
     let upstream = git(&["log", "-1", "--format=%s", "amont/larp-sunset"]);
     let upstream = upstream.split(" (").next().unwrap_or("").to_owned();
@@ -286,26 +286,8 @@ fn slot_title(container: &Path) -> Option<String> {
     (best.len() >= 4).then_some(best)
 }
 
-/// Opens `dir` in a file manager: the first one installed, else whatever the desktop opens folders with.
-fn open_folder(dir: &Path) {
-    for fm in ["nemo", "nautilus", "dolphin", "thunar", "pcmanfm", "caja"] {
-        let found = Command::new("sh").args(["-c", &format!("command -v {fm}")]).output().is_ok_and(|o| o.status.success());
-        if found && Command::new(fm).arg(dir).spawn().is_ok() { return; }
-    }
-    let _ = Command::new("xdg-open").arg(dir).spawn();
-}
 
-/// Now as `YYYYmmdd-HHMMSS`, for the names of copies.
-fn stamp() -> String {
-    Command::new("date").arg("+%Y%m%d-%H%M%S").output().ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default()
-}
 
-fn when_text(t: SystemTime) -> String {
-    let Ok(d) = t.duration_since(SystemTime::UNIX_EPOCH) else { return "-".into() };
-    let out = Command::new("date").arg("-d").arg(format!("@{}", d.as_secs())).arg("+%d/%m %H:%M").output();
-    out.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default()
-}
 
 
 /// Sets `key = value` in `[section]` of an ini file, keeping every other line.
@@ -346,23 +328,11 @@ fn ini_get(path: &Path, key: &str) -> Option<String> {
     })
 }
 
-/// Whether the desktop's main keyboard is a French or Belgian one (Hyprland's devices).
-fn desktop_azerty() -> bool {
-    let out = Command::new("hyprctl").args(["-j", "devices"]).output().ok();
-    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-    // the main keyboard's "layout" field; a desktop without hyprctl keeps AZERTY, the user's
-    text.split("\"main\": true").next().and_then(|before| before.rsplit("\"layout\": \"").next())
-        .map_or(true, |l| l.starts_with("fr") || l.starts_with("be"))
-}
 
 fn pick(list: &[(&str, &str)], v: Option<String>, def: usize) -> usize {
     v.and_then(|v| list.iter().position(|x| x.0 == v)).unwrap_or(def)
 }
 
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-    let st = Command::new("cp").arg("-a").arg("--reflink=auto").arg(from).arg(to).status()?;
-    if st.success() { Ok(()) } else { Err(std::io::Error::other("cp failed")) }
-}
 
 /// The native libraries' folder offered first (vkd3d-proton, SDL3, the Vulkan loader, DXC).
 fn default_libs() -> String {
@@ -414,9 +384,7 @@ impl App {
         style.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(15.0));
         cc.egui_ctx.set_style(style);
         // A font for Chinese (the system's Noto Sans CJK, where fontconfig finds it), after the default ones.
-        if let Some(path) = Command::new("fc-match").args(["-f", "%{file}", "Noto Sans CJK SC"]).output().ok()
-            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).filter(|p| !p.is_empty())
-        {
+        if let Some(path) = os::cjk_font() {
             if let Ok(bytes) = std::fs::read(&path) {
                 let mut fonts = egui::FontDefinitions::default();
                 fonts.font_data.insert("cjk".into(), std::sync::Arc::new(egui::FontData::from_owned(bytes)));
@@ -460,7 +428,7 @@ impl App {
             saves: save_sets(), save: 0,
             status: String::new(), logo, screen: None, build: Default::default(),
             game: config("game").unwrap_or_default(),
-            libs: config("libs").unwrap_or_else(default_libs),
+            libs: config("libs").filter(|d| Path::new(d).is_dir()).unwrap_or_else(default_libs),
             has_bench: bench_exists(),
         }
     }
@@ -503,7 +471,6 @@ impl App {
         if let Err(e) = self.write() { self.status = i18n::tf("settings_failed", &[&e.to_string()]); return; }
         let home = own_home();
         for d in ["data", "local", "cache", "tmp", "vkd3d-cache", "nvidia-cache", "logs"] { let _ = std::fs::create_dir_all(home.join(d)); }
-        let lib_path = format!("{}{}", self.libs, std::env::var("LD_LIBRARY_PATH").map(|v| format!(":{v}")).unwrap_or_default());
         let mut c = Command::new(bin);
         if let Some(splash) = splash_picture() { c.env("SUNSET_PRELOAD_SPLASH", splash); }
         c.arg("play").arg(&self.game);
@@ -521,13 +488,16 @@ impl App {
             .env("LOCALAPPDATA", home.join("local")).env("TMPDIR", home.join("tmp"))
             .env("VKD3D_SHADER_CACHE_PATH", home.join("vkd3d-cache")).env("__GL_SHADER_DISK_CACHE_PATH", home.join("nvidia-cache"))
             .env("VKD3D_CONFIG", "no_descriptor_heap,fault").env("VKD3D_DISABLE_EXTENSIONS", "VK_NV_raw_access_chains")
-            .env("SUNSET_LIB", &self.libs).env("LD_LIBRARY_PATH", lib_path).env("SDL_APP_ID", "sunset");
+            .env("SUNSET_LIB", &self.libs).env("SDL_APP_ID", "sunset");
+        if cfg!(not(windows)) {
+            let lib_path = format!("{}{}", self.libs, std::env::var("LD_LIBRARY_PATH").map(|v| format!(":{v}")).unwrap_or_default());
+            c.env("LD_LIBRARY_PATH", lib_path);
+        }
         if !self.saves[self.save].mine {
             self.status = i18n::t("restore_first").into();
             return;
         }
-        let stamp = Command::new("date").arg("+%Y%m%d-%H%M%S").output().ok()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
+        let stamp = stamp();
         let log = home.join("logs").join(format!("sunset-{stamp}.log"));
         if let Ok(f) = std::fs::File::create(&log) {
             if let Ok(g) = f.try_clone() { c.stdout(f).stderr(g); }
@@ -551,8 +521,7 @@ impl App {
         {
             let set = &self.saves[self.save];
             let (Some(slot), true) = (set.slot.clone(), set.mine) else { self.status = i18n::t("choose_save").into(); return };
-            let stamp = Command::new("date").arg("+%Y%m%d-%H%M%S").output().ok()
-                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
+            let stamp = stamp();
             let r = std::fs::create_dir_all(backups()).and_then(|_| copy_tree(&set.dir, &backups().join(format!("{slot}@{stamp}"))));
             self.status = match r { Ok(_) => i18n::tf("copied", &[&stamp]), Err(e) => i18n::tf("copy_failed", &[&e.to_string()]) };
             self.saves = save_sets();

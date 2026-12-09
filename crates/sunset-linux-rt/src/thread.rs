@@ -738,8 +738,13 @@ extern "system" fn set_thread_priority_guest(h: *mut c_void, priority: i32) -> i
         Some(t) => {
             t.priority.store(priority, Ordering::Relaxed);
             if t.tid() != 0 {
+                // The title's threads are held at normal at most, time critical (its audio
+                // thread) kept (Darner DARNER_TITLE_PRIORITY_MAX=0, a606a442: ten job threads
+                // ask for "highest" and spin while they wait, taking processors from the
+                // submitting thread; frame variability 7.0 -> 2.7 ms on a 6-core CPU).
+                let held = if priority >= 15 { priority } else { priority.clamp(BELOW_NORMAL, 0) };
                 // SAFETY: a thread of this process; a refusal changes nothing.
-                unsafe { libc::setpriority(libc::PRIO_PROCESS, t.tid(), nice_of(priority.max(BELOW_NORMAL))) };
+                unsafe { libc::setpriority(libc::PRIO_PROCESS, t.tid(), nice_of(held)) };
             }
             1
         }

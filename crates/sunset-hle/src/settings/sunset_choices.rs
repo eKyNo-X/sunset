@@ -73,5 +73,5 @@ const SUNSET_UNCHECKED: &[&str] = &[
     "skip_intro_movies", "no_aim_vignette", "no_lens_flare", "scaling_mode", "taa", "motion_blur", "motion_blur_limit",
     "motion_blur_scale", "gamma", "sync_interval", "vehicle_auto_center", "sensitivity", "invert_y", "wheel_invert",
     "prompts", "ds_triggers", "ds_trigger_strength", "ds_lightbar", "ds_haptics", "haptics_gain", "mfg_unlocker",
-    "fg_backend", "display_mode", "stretch", "stream_budget", "card_budget", "graphics_preset",
+    "fg_backend", "display_mode", "stretch", "stream_budget", "card_budget", "graphics_preset", "ray_reconstruction",
 ];

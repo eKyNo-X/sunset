@@ -585,7 +585,7 @@ fn plain<'a>(
     residual: impl Fn(&[u8]) -> Plain,
     pack: fn(&Plain, &mut [u8]),
 ) -> Result<(), Error> {
-    let mut history = vec![Plain::default(); HISTORY];
+    let mut history = ring(&PLAIN_RING, Plain::default());
     let zero = Plain::default();
     for (i, (s, block)) in records.zip(out).enumerate() {
         let (ep_ref, ix_ref) = references(s, w.paired);
@@ -813,7 +813,7 @@ fn bc7<'a>(
     out: impl Iterator<Item = &'a mut [u8]>,
     t: &Tables,
 ) -> Result<(), Error> {
-    let mut history = vec![(Bc7Ep::default(), Bc7Ix::default()); HISTORY];
+    let mut history = ring(&BC7_RING, (Bc7Ep::default(), Bc7Ix::default()));
     let zero = (Bc7Ep::default(), Bc7Ix::default());
     for (i, (s, block)) in records.zip(out).enumerate() {
         let (ep_ref, ix_ref) = references(s, true);
@@ -1113,7 +1113,7 @@ fn bc6<'a>(
     out: impl Iterator<Item = &'a mut [u8]>,
     dictionary: &[(Bc6Ep, Bc6Ix)],
 ) -> Result<(), Error> {
-    let mut history = vec![(Bc6Ep::default(), Bc6Ix::default()); HISTORY];
+    let mut history = ring(&BC6_RING, (Bc6Ep::default(), Bc6Ix::default()));
     let zero = (
         Bc6Ep::default(),
         Bc6Ix {
@@ -1248,5 +1248,50 @@ mod tests {
         let _ = decode(1, &src, &mut dst[..8 * 8], &tables);
         let cap_second = RECORDS.with(|s| s.borrow().capacity());
         assert_eq!(cap_second, cap_first);
+    }
+}
+
+// History rings kept per thread across decode calls (Darner bfc8c50d): the
+// streaming workers decode thousands of textures and each call allocated and
+// zeroed its ring. A decode only reads entries it wrote earlier in the same
+// call, so what an earlier call left is never read.
+thread_local! {
+    static PLAIN_RING: std::cell::RefCell<Vec<Plain>> = const { std::cell::RefCell::new(Vec::new()) };
+    static BC7_RING: std::cell::RefCell<Vec<(Bc7Ep, Bc7Ix)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static BC6_RING: std::cell::RefCell<Vec<(Bc6Ep, Bc6Ix)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A ring of [`HISTORY`] entries taken from `home` (made with `fill` the
+/// first time on a thread), given back to it when dropped.
+struct Ring<T: 'static> {
+    v: Vec<T>,
+    home: &'static std::thread::LocalKey<std::cell::RefCell<Vec<T>>>,
+}
+
+fn ring<T: Clone>(home: &'static std::thread::LocalKey<std::cell::RefCell<Vec<T>>>, fill: T) -> Ring<T> {
+    let mut v = home.with(|h| std::mem::take(&mut *h.borrow_mut()));
+    if v.len() != HISTORY {
+        v = vec![fill; HISTORY];
+    }
+    Ring { v, home }
+}
+
+impl<T> Drop for Ring<T> {
+    fn drop(&mut self) {
+        let v = std::mem::take(&mut self.v);
+        let _ = self.home.try_with(|h| *h.borrow_mut() = v);
+    }
+}
+
+impl<T> std::ops::Deref for Ring<T> {
+    type Target = Vec<T>;
+    fn deref(&self) -> &Vec<T> {
+        &self.v
+    }
+}
+
+impl<T> std::ops::DerefMut for Ring<T> {
+    fn deref_mut(&mut self) -> &mut Vec<T> {
+        &mut self.v
     }
 }

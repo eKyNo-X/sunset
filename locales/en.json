@@ -6,7 +6,7 @@
         "en-GB"
     ],
     "messages": {
-        "advisor.nv_heap_fix": "[advisor] Fix once from an Administrator PowerShell: sunset.exe nv-profile --mb 2048",
+        "advisor.nv_heap_fix": "[advisor] Fix once from an Administrator PowerShell: {0}",
         "advisor.nv_heap_warn": "[advisor] NVIDIA shader heap is at default 512 MiB (can cause 0x887A0005 Device Lost crashes).",
         "advisor.ram_below_rated": "[advisor] Desktop RAM is running at {0} MT/s (rated {1} MT/s — XMP/EXPO appears off in BIOS).",
         "controls.about.keyboard_driving": "When enabled, W/S control throttle and brake in cars, boats and bikes. Requires a game restart.",
@@ -330,6 +330,8 @@
         "setting.people_texture_limit.label": "People texture limit",
         "setting.pom_quality.about": "Quality of parallax occlusion mapping.",
         "setting.pom_quality.label": "Parallax occlusion quality",
+        "setting.ray_reconstruction.about": "DLSS Ray Reconstruction denoises ray-traced reflections and shadows in place of the title's own spatial filters using G-buffer guides. NVIDIA cards (requires the DLSS ray reconstruction library (dlss folder)).",
+        "setting.ray_reconstruction.label": "Ray Reconstruction",
         "setting.reflection_quality.about": "Quality of reflections.",
         "setting.reflection_quality.label": "Reflection quality",
         "setting.reflex.about": "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards.",

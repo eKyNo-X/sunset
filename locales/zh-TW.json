@@ -8,7 +8,7 @@
         "zh-CHT"
     ],
     "messages": {
-        "advisor.nv_heap_fix": "[advisor] 請在系統管理員 PowerShell 中執行一次修復：sunset.exe nv-profile --mb 2048",
+        "advisor.nv_heap_fix": "[advisor] 請在系統管理員 PowerShell 中執行一次修復：{0}",
         "advisor.nv_heap_warn": "[advisor] NVIDIA 著色器堆積仍為預設 512 MiB（可能導致 0x887A0005 裝置遺失當機）。",
         "advisor.ram_below_rated": "[advisor] 桌面記憶體目前運行於 {0} MT/s（額定 {1} MT/s，BIOS 中可能未開啟 XMP/EXPO）。",
         "controls.about.keyboard_driving": "啟用後，W/S 控制汽車、船隻和機車的油門與煞車。需要重新啟動遊戲。",
@@ -332,6 +332,8 @@
         "setting.people_texture_limit.label": "行人紋理上限",
         "setting.pom_quality.about": "視差遮蔽貼圖品質。",
         "setting.pom_quality.label": "視差遮蔽品質",
+        "setting.ray_reconstruction.about": "DLSS 光線重建：使用 G-buffer 引導紋理接管光追反射與陰影降噪，並關閉遊戲自帶空間濾波（僅限 NVIDIA 顯示卡，需 the DLSS ray reconstruction library (dlss folder)）。",
+        "setting.ray_reconstruction.label": "光線重建 (RR)",
         "setting.reflection_quality.about": "反射品質。",
         "setting.reflection_quality.label": "反射品質",
         "setting.reflex.about": "驅動程式盡量延遲每幀遊戲邏輯以降低控制器延遲；增強模式還會鎖定顯示卡高頻。僅限 NVIDIA 顯示卡。",
