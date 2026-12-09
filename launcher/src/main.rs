@@ -122,7 +122,7 @@ fn splash_picture() -> Option<PathBuf> {
 fn short(bin: &str) -> String {
     let p = Path::new(bin);
     match (p.parent().and_then(|d| d.file_name()), p.file_name()) {
-        (Some(d), Some(f)) if bin.contains('/') => format!("{} ({})", f.to_string_lossy(), d.to_string_lossy()),
+        (Some(d), Some(f)) if bin.contains(['/', '\\']) => format!("{} ({})", f.to_string_lossy(), d.to_string_lossy()),
         _ => bin.to_owned(),
     }
 }
@@ -197,7 +197,7 @@ fn build_lines(bin: &str) -> Vec<String> {
     }
     // the upstream commit the tree is aligned on, where the upstream branch is there (developers' clones)
     if !upstream.is_empty() { v.push(format!("{:<10}{upstream}", i18n::t("hdr_engine"))); }
-    v.push(format!("{:<10}{}", i18n::t("hdr_base"), i18n::t("hdr_base_value")));
+    v.push(format!("{:<10}{}", i18n::t("hdr_base"), if cfg!(windows) { "Sunset" } else { i18n::t("hdr_base_value") }));
     v
 }
 
@@ -655,10 +655,11 @@ impl eframe::App for App {
                     ui.label(RichText::new(i18n::t("game")).color(SOFT));
                     ui.add(egui::TextEdit::singleline(&mut self.game).hint_text(i18n::t("game_hint")).desired_width(560.0));
                 });
-                ui.horizontal(|ui| {
+                // the native libraries' folder: Linux only (Windows has them beside the game or in the system)
+                if cfg!(not(windows)) { ui.horizontal(|ui| {
                     ui.label(RichText::new(i18n::t("libs")).color(SOFT));
                     ui.add(egui::TextEdit::singleline(&mut self.libs).hint_text(i18n::t("libs_hint")).desired_width(500.0));
-                });
+                }); }
             }
             let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 2.0), egui::Sense::hover());
             ui.painter().rect_filled(r, 0.0, GREEN);
