@@ -6,6 +6,18 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = [
+    # Empty texture heaps kept while the card is over its target (sunset_spares.rs).
+    ("crates/sunset-gpu/src/cardmem.rs",
+     "        _ => SPARES_TIGHT,\n",
+     "        _ => crate::sunset_spares::tight(), // Sunset (tools/sunset/hooks.py)\n"),
+    # Title textures in heaps that stay (larp release/linux-v1.2.6-rc.2 55628c21, #1181): on by default on Linux (no off-by-default switches).
+    ("crates/sunset-gpu/src/texheap.rs",
+     'let asked = title_textures_flag(std::env::var("SUNSET_TITLE_TEXTURES_IN_HEAPS").ok().as_deref());',
+     'let asked = std::env::var("SUNSET_TITLE_TEXTURES_IN_HEAPS").ok().map_or(cfg!(sunset_linux), |v| title_textures_flag(Some(&v))); // Sunset: on by default on Linux (tools/sunset/hooks.py)'),
+    # dstorage's reader-per-worker test asks Windows for the volume's seek penalty; on Linux, sysfs answers (sunset_seek.rs).
+    ("crates/sunset-hle/src/modules/dstorage.rs",
+     "fn seek_penalty(file: &std::fs::File) -> Option<bool> {\n",
+     "#[cfg(sunset_linux)]\n#[path = \"sunset_seek.rs\"]\nmod sunset_seek; // Sunset (tools/sunset/hooks.py)\n#[cfg_attr(sunset_linux, allow(unreachable_code, unused_imports))]\nfn seek_penalty(file: &std::fs::File) -> Option<bool> {\n    #[cfg(sunset_linux)]\n    return sunset_seek::seek_penalty(file); // Sunset (tools/sunset/hooks.py)\n"),
     # F9 lets the mouse go (as in Sunset), as F6 does in larp; the performance panel keeps F4.
     ("crates/sunset-hle/src/modules/gameinput/mouse.rs",
      "} else if wparam == 0x75 /* VK_F6 */ {",
@@ -214,13 +226,6 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
     ("crates/sunset-hle/src/settings.rs",
      "static QUEUED: AtomicBool = AtomicBool::new(false);\n",
      "static QUEUED: AtomicBool = AtomicBool::new(false);\ninclude!(\"settings/sunset_settle.rs\"); // Sunset (tools/sunset/hooks.py)\n"),
-    # Test sweep of the untested F1 options, off unless SUNSET_SETTINGS_SWEEP is set (settings/sunset_sweep.rs).
-    ("crates/sunset-hle/src/settings.rs",
-     "include!(\"settings/sunset_settle.rs\"); // Sunset (tools/sunset/hooks.py)\n",
-     "include!(\"settings/sunset_settle.rs\"); // Sunset (tools/sunset/hooks.py)\ninclude!(\"settings/sunset_sweep.rs\"); // Sunset (tools/sunset/hooks.py)\n"),
-    ("crates/sunset-hle/src/settings.rs",
-     "        s.manager = Some(manager);\n        s.live = live;\n    }\n",
-     "        s.manager = Some(manager);\n        s.live = live;\n    }\n    sunset_sweep_start(); // Sunset (tools/sunset/hooks.py)\n"),
     ("crates/sunset-hle/src/settings/menu.rs",
      "            opt.queued = Some(to);\n",
      "            opt.queued = Some(to);\n            if w == When::Reset { super::sunset_settle_touched(); } // Sunset (tools/sunset/hooks.py)\n"),
@@ -261,13 +266,6 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
     ("apps/sunset/src/ziplogs.rs",
      '            root.join("data").join("0000ABCD").join("controls.ini"),\n',
      '            root.join("data").join(sunset_hle::sunset_title_dir::title_folder(&root.join("data"))).join("controls.ini"), // Sunset (tools/sunset/hooks.py)\n'),
-    # Freed host textures held a while before their last release (sunset_late_free.rs, SUNSET_LATE_FREE).
-    ("crates/sunset-gpu/src/lib.rs",
-     "mod texheap;\n",
-     "mod texheap;\nmod sunset_late_free; // Sunset (tools/sunset/hooks.py)\n"),
-    ("crates/sunset-gpu/src/resource.rs",
-     "impl Drop for HostTexture {\n    fn drop(&mut self) {\n",
-     "impl Drop for HostTexture {\n    fn drop(&mut self) {\n        crate::sunset_late_free::hold(&self.texture, self.bytes); // Sunset (tools/sunset/hooks.py)\n"),
     # The title's own options: every one is taken by the title (sweeps sun-10/sun-12, 2026-12-08), so their
     # tabs no longer say "untested" (section titled by the tab; the "effect unknown" note left out).
     ("crates/sunset-hle/src/settings/look.rs",
@@ -276,6 +274,64 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
     ("crates/sunset-hle/src/settings/look.rs",
      '        notes.push(format!("\\t{}", t("menu.page_about.untested")));\n',
      '        // Sunset: no "effect unknown" note: the title takes every one of these (tools/sunset/hooks.py)\n'),
+    # Dynamic weather fixes (sov87/larp-weather-fix as Gimzzy v4 took it), opt-in SUNSET_WEATHER_FIX=1:
+    # the title's table in sunset-game/src/sunset_weather.rs, the fixes in apps/sunset/src/sunset_weather.rs.
+    ("crates/sunset-game/src/lib.rs",
+     "pub mod hooks;\n",
+     "pub mod hooks;\npub mod sunset_weather; // Sunset (tools/sunset/hooks.py)\n"),
+    ("apps/sunset/src/main.rs",
+     "mod hooks;\n",
+     "mod hooks;\nmod sunset_weather; // Sunset (tools/sunset/hooks.py)\n"),
+    ("apps/sunset/src/run.rs",
+     "    crate::hooks::rain_height_range(&hash, image.base());\n",
+     "    crate::hooks::rain_height_range(&hash, image.base());\n    crate::sunset_weather::install(&hash, image.base()); // Sunset (tools/sunset/hooks.py)\n"),
+    # Stability lot from Gimzzy v4.0.4: bounded card waits, opt-in SUNSET_CARD_WAIT (host/sunset_cardwait.rs).
+    ("crates/sunset-gpu/src/host.rs",
+     "mod copy_stream;\n",
+     "mod copy_stream;\nmod sunset_cardwait; // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-gpu/src/host.rs",
+     "                            let _waiting = crate::submitzones::within(crate::submitzones::Kind::Landings);\n                            WaitForSingleObject(self.event, INFINITE);\n",
+     "                            let _waiting = crate::submitzones::within(crate::submitzones::Kind::Landings);\n                            if sunset_cardwait::mode() == 0 { WaitForSingleObject(self.event, INFINITE); } else { let _ = sunset_cardwait::wait(self.event, \"a synchronous submission\"); } // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-gpu/src/host.rs",
+     "        let _ = what;\n        // SAFETY: an event of ours.\n        unsafe { WaitForSingleObject(event, INFINITE) };\n",
+     "        // Sunset (tools/sunset/hooks.py): SUNSET_CARD_WAIT bounds the wait\n        if sunset_cardwait::mode() == 0 { unsafe { WaitForSingleObject(event, INFINITE) }; } else if sunset_cardwait::wait(event, what) == sunset_cardwait::Ended::Removed { fail(format_args!(\"host GPU device removed while {what} waited for the card\")); }\n"),
+    # Stability lot from Gimzzy v4.0.4: the view finish guard, opt-in SUNSET_VIEW_FINISH_GUARD (sunset_view_guard.rs).
+    ("apps/sunset/src/heap_events.rs",
+     "use std::cell::Cell;\n",
+     "use std::cell::Cell;\n#[path = \"sunset_view_guard.rs\"]\nmod view_guard; // Sunset (tools/sunset/hooks.py)\n"),
+    ("apps/sunset/src/heap_events.rs",
+     "    sunset_hle::reflex::frame_built();\n    if !heapfeed::on() {\n",
+     "    sunset_hle::reflex::frame_built();\n    view_guard::flipped(); // Sunset (tools/sunset/hooks.py)\n    if !heapfeed::on() {\n"),
+    ("apps/sunset/src/heap_events.rs",
+     "pub fn heap_events(blake3_hex: &str, base: usize) {\n",
+     "pub fn heap_events(blake3_hex: &str, base: usize) {\n    // SAFETY: the image is mapped at `base` and no title code runs yet. Sunset (tools/sunset/hooks.py)\n    unsafe { view_guard::install(blake3_hex, base) };\n"),
+    # A jitter phase count FSR left unset is answered (sunset_phase.rs, from Broadside-RT): the title divided by zero.
+    ("crates/sunset-gpu/src/lib.rs",
+     "mod texheap;\n",
+     "mod texheap;\nmod sunset_phase; // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-gpu/src/dlss.rs",
+     "            QUERIES[i].fetch_add(1, Relaxed);\n            return code;\n",
+     "            QUERIES[i].fetch_add(1, Relaxed);\n            if !(i == 0 && crate::sunset_phase::unset(desc, code)) { return code; } // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-gpu/src/dlss.rs",
+     "            if render == 0 || out.is_null() {\n                return FFX_PARAMETER;\n            }\n",
+     "            if out.is_null() {\n                return FFX_PARAMETER;\n            }\n            if render == 0 { unsafe { out.write(8) }; return FFX_OK; } // Sunset: never a count of 0 (tools/sunset/hooks.py)\n"),
+    # Reflex natively, through vkd3d-proton's low latency device instead of NVAPI (sunset_reflex_vk.rs).
+    ("crates/sunset-gpu/src/reflex.rs",
+     "const _: () = assert!(size_of::<SleepMode>() == 44 && size_of::<Marker>() == 88);\n",
+     "const _: () = assert!(size_of::<SleepMode>() == 44 && size_of::<Marker>() == 88);\n#[cfg(sunset_linux)]\ninclude!(\"sunset_reflex_vk.rs\"); // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-gpu/src/reflex.rs",
+     "    let name: Vec<u16> = \"nvapi64.dll\\0\".encode_utf16().collect();\n",
+     "    #[cfg(sunset_linux)]\n    return sunset_low_latency(&host.device); // Sunset (tools/sunset/hooks.py)\n    #[allow(unreachable_code)]\n    let name: Vec<u16> = \"nvapi64.dll\\0\".encode_utf16().collect();\n"),
+    ("crates/sunset-gpu/src/lib.rs",
+     "mod sunset_phase; // Sunset (tools/sunset/hooks.py)\n",
+     "mod sunset_phase; // Sunset (tools/sunset/hooks.py)\nmod sunset_spares; // Sunset (tools/sunset/hooks.py)\n"),
+    # Console instructions replaced at their first fault (Gimzzy v4.0.4 console_insn.rs patches).
+    ("crates/sunset-loader/src/lib.rs",
+     "mod console_insn;\n",
+     "mod console_insn;\npub use console_insn::patches_start; // Sunset (tools/sunset/hooks.py)\n"),
+    ("apps/sunset/src/run.rs",
+     "    sunset_loader::report_crashes();\n",
+     "    sunset_loader::report_crashes();\n    sunset_loader::patches_start(image.base()); // Sunset: console instructions replaced at their first fault (tools/sunset/hooks.py)\n"),
 ]
 bad = 0
 for path, old, new in HOOKS:

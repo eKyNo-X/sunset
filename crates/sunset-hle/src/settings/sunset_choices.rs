@@ -7,14 +7,14 @@
 const SUNSET_GREY: char = '\u{1}';
 
 /// Options not shown natively:
-/// - NVIDIA Reflex and NVAPI's colour (CVV) need nvapi64.dll, which this build does not have yet
-///   (`sunset_gpu::reflex` says "not available"; run fg-g01);
+/// - NVAPI's colour (CVV) needs nvapi64.dll, which this build does not have (Reflex goes to vkd3d-proton's
+///   low latency device natively since 2026-12-08, sunset-gpu/src/sunset_reflex_vk.rs, run sun-25);
 /// - larp's performance panel rows: F3 shows Sunset's boxes instead and keeps that panel hidden
 ///   (overlay/sunset_panels.rs).
 fn sunset_hidden(key: &str) -> bool {
     matches!(
         key,
-        "reflex" | "nvapi_cvv" | "perf_overlay" | "panel_shown" | "panel_scale" | "panel_corner" | "panel_opacity"
+        "nvapi_cvv" | "perf_overlay" | "panel_shown" | "panel_scale" | "panel_corner" | "panel_opacity"
             | "panel_color" | "panel_small_detail"
     )
 }
@@ -65,7 +65,7 @@ fn sunset_choice_shown(name: &str) -> (&str, bool) {
 #[allow(dead_code)]
 const SUNSET_CHECKED: &[&str] = &[
     "language", "resolution", "frame_rate", "upscaler", "upscaler_mode", "dlss_preset", "frame_generation",
-    "frame_generator", "controls", "advisor", "first_person",
+    "frame_generator", "controls", "advisor", "first_person", "reflex",
 ];
 #[allow(dead_code)]
 const SUNSET_UNCHECKED: &[&str] = &[

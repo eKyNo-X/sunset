@@ -6,6 +6,8 @@
 //! with a range is its own.
 
 use std::cell::Cell;
+#[path = "sunset_view_guard.rs"]
+mod view_guard; // Sunset (tools/sunset/hooks.py)
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering, fence};
 use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
@@ -207,6 +209,7 @@ extern "win64" fn flipping() -> u64 {
     let original: extern "win64" fn() -> u64 = unsafe { original(FLIP) };
     // The tick's frame is built: its number goes to the render thread.
     sunset_hle::reflex::frame_built();
+    view_guard::flipped(); // Sunset (tools/sunset/hooks.py)
     if !heapfeed::on() {
         return original();
     }
@@ -1491,6 +1494,8 @@ extern "win64" fn view_finished(vis: usize) -> u64 {
 /// without all of them the heap is not fed (its buffers have host copies
 /// of their own). Call before the title runs.
 pub fn heap_events(blake3_hex: &str, base: usize) {
+    // SAFETY: the image is mapped at `base` and no title code runs yet. Sunset (tools/sunset/hooks.py)
+    unsafe { view_guard::install(blake3_hex, base) };
     let Some(events) = sunset_game::hooks::hooks(blake3_hex).and_then(|h| h.heap_events) else {
         tracing::warn!("hook: none for this build (heap events); the graphics heap is not fed");
         return;

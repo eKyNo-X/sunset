@@ -14,6 +14,7 @@ pub(crate) use std::os::windows as os_windows;
 pub(crate) use sunset_linux_os::windows as os_windows;
 
 pub mod hooks;
+pub mod sunset_weather; // Sunset (tools/sunset/hooks.py)
 pub mod input;
 pub mod mips;
 pub mod pad;

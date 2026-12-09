@@ -54,7 +54,8 @@ mod aftermath;
 mod allocators;
 mod askwhy;
 mod texheap;
-mod sunset_late_free; // Sunset (tools/sunset/hooks.py)
+mod sunset_phase; // Sunset (tools/sunset/hooks.py)
+mod sunset_spares; // Sunset (tools/sunset/hooks.py)
 mod barriers;
 mod byteviews;
 mod pix;

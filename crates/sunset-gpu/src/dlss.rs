@@ -1378,7 +1378,7 @@ pub extern "win64" fn query(context: *mut *mut c_void, desc: *mut u8) -> u32 {
                 _ => 2,
             };
             QUERIES[i].fetch_add(1, Relaxed);
-            return code;
+            if !(i == 0 && crate::sunset_phase::unset(desc, code)) { return code; } // Sunset (tools/sunset/hooks.py)
         }
     }
     let desc = desc.cast_const();
@@ -1388,9 +1388,10 @@ pub extern "win64" fn query(context: *mut *mut c_void, desc: *mut u8) -> u32 {
             let render: u32 = read(desc, 0x10);
             let display: u32 = read(desc, 0x14);
             let out: *mut i32 = read(desc, 0x18);
-            if render == 0 || out.is_null() {
+            if out.is_null() {
                 return FFX_PARAMETER;
             }
+            if render == 0 { unsafe { out.write(8) }; return FFX_OK; } // Sunset: never a count of 0 (tools/sunset/hooks.py)
             // As FSR: 8 times the ratio of pixel areas.
             let count = (8.0f32 * (display as f32 / render as f32).powf(2.0)) as i32;
             // SAFETY: the title's out pointer.

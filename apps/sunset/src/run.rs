@@ -253,6 +253,7 @@ pub fn run(
     // (`aspect.rs` compares every place with the stock bytes first).
     crate::aspect::install(&hash, image.base());
     sunset_loader::report_crashes();
+    sunset_loader::patches_start(image.base()); // Sunset: console instructions replaced at their first fault (tools/sunset/hooks.py)
     sunset_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     // A driver's compiler that faults while making a pipeline: the crash names the pipeline.
     sunset_loader::note_at_crash(sunset_hle::modules::d3d12x::running_calls_at_crash);
@@ -294,6 +295,7 @@ pub fn run(
     crate::hooks::lod_scale(&hash, image.base());
     crate::hooks::first_person(&hash, image.base());
     crate::hooks::rain_height_range(&hash, image.base());
+    crate::sunset_weather::install(&hash, image.base()); // Sunset (tools/sunset/hooks.py)
     // The player's screen effect patches (`no_aim_vignette`, `no_lens_flare`).
     crate::effects::install(&hash, image.base());
     // The mouse on the world map (build 1.0.2.1 only), before the title runs.

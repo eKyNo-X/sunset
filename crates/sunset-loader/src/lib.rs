@@ -49,6 +49,7 @@ macro_rules! sunset_linux_asm {
 }
 
 mod console_insn;
+pub use console_insn::patches_start; // Sunset (tools/sunset/hooks.py)
 mod crash;
 mod detour;
 mod hooks;

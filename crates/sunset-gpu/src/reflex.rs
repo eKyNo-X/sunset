@@ -96,6 +96,8 @@ struct Marker {
 }
 
 const _: () = assert!(size_of::<SleepMode>() == 44 && size_of::<Marker>() == 88);
+#[cfg(sunset_linux)]
+include!("sunset_reflex_vk.rs"); // Sunset (tools/sunset/hooks.py)
 
 /// A structure's version word: its size, and version 1 above it.
 const fn version<T>() -> u32 {
@@ -264,6 +266,9 @@ fn load() -> Result<Api, String> {
         tracing::info!("Reflex: through Streamline (its frame generation needs Streamline's Reflex and PCL markers)");
         return Ok(Api { streamline: true, device: 0, set_sleep_mode: unused_mode, sleep: unused_sleep, marker: unused_marker });
     }
+    #[cfg(sunset_linux)]
+    return sunset_low_latency(&host.device); // Sunset (tools/sunset/hooks.py)
+    #[allow(unreachable_code)]
     let name: Vec<u16> = "nvapi64.dll\0".encode_utf16().collect();
     // SAFETY: a terminated name.
     let module = unsafe { LoadLibraryW(name.as_ptr()) };

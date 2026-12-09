@@ -48,7 +48,7 @@ const RECORD: usize = 32;
 
 /// Variables of these names change nothing a blob's name follows from:
 /// runtime knobs, logging and this switch itself.
-const RUNTIME_ONLY: [&str; 15] = [
+const RUNTIME_ONLY: [&str; 16] = [
     "SUNSET_PRELOAD",
     "SUNSET_KEEP_GRAPHICS_PIPELINES",
     "SUNSET_KEEP_DRAWN_PIPELINES",
@@ -64,6 +64,7 @@ const RUNTIME_ONLY: [&str; 15] = [
     "SUNSET_TRACY_FINE",
     "SUNSET_TRACY_WAIT",
     "SUNSET_WARM_MANIFEST",
+    "SUNSET_TITLE_TEXTURES_IN_HEAPS",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 2] = ["SUNSET_PRELOAD_", "SUNSET_LOG_"];

@@ -199,7 +199,7 @@ pub(crate) const SPARES_TIGHT: usize = 2;
 pub(crate) fn spare_blocks(figures: Option<Figures>) -> usize {
     match figures {
         Some(f) if f.used <= f.target() => SPARES_ROOM,
-        _ => SPARES_TIGHT,
+        _ => crate::sunset_spares::tight(), // Sunset (tools/sunset/hooks.py)
     }
 }
 

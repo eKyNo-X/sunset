@@ -8,49 +8,83 @@
 //! converted declarations back and fails on one that says `system` again.
 #![cfg(all(target_arch = "x86_64", any(windows, sunset_linux)))]
 
-// 9 type(s): apps/sunset/src/copyback.rs:94, apps/sunset/src/heap_events.rs:207, apps/sunset/src/hooks.rs:1240, apps/sunset/src/hooks.rs:1837, apps/sunset/src/hooks.rs:2464, apps/sunset/src/hud_virtual.rs:77 ...
+// 11 type(s): apps/sunset/src/copyback.rs:94, apps/sunset/src/heap_events.rs:209, apps/sunset/src/hooks.rs:1240, apps/sunset/src/hooks.rs:1837, apps/sunset/src/hooks.rs:2464, apps/sunset/src/hud_virtual.rs:77 ...
 extern "win64" fn callee_0() -> u64 {
     0x5EED
 }
 
-// 1 type(s): apps/sunset/src/hooks.rs:1953
+// 3 type(s): apps/sunset/src/hooks.rs:1953, apps/sunset/src/sunset_weather.rs:608, apps/sunset/src/sunset_weather.rs:946
 extern "win64" fn callee_1() {
 }
 
-// 65 type(s): crates/sunset-hle/src/modules/audio.rs:1417, crates/sunset-hle/src/modules/audio.rs:1420, crates/sunset-hle/src/modules/audio.rs:1424, crates/sunset-hle/src/modules/audio.rs:1625, crates/sunset-hle/src/modules/gameinput/haptics.rs:241, crates/sunset-hle/src/modules/gameinput/haptics.rs:507 ...
-extern "win64" fn callee_2(a0: u64) -> u64 {
+// 1 type(s): apps/sunset/src/sunset_weather.rs:269
+extern "win64" fn callee_2(a0: f32) -> f32 {
+    assert_eq!(a0, 1.5_f32);
+    0.25
+}
+
+// 1 type(s): apps/sunset/src/sunset_weather.rs:699
+extern "win64" fn callee_3(a0: f32, a1: u64) {
+    assert_eq!(a0, 1.5_f32);
+    assert_eq!(a1, 0x1000_0000_0000_0002);
+}
+
+// 1 type(s): apps/sunset/src/sunset_weather.rs:275
+extern "win64" fn callee_4(a0: f32, a1: u64, a2: u64, a3: u64) {
+    assert_eq!(a0, 1.5_f32);
+    assert_eq!(a1, 0x1000_0000_0000_0002);
+    assert_eq!(a2, 0x1000_0000_0000_0003);
+    assert_eq!(a3, 0x1000_0000_0000_0004);
+}
+
+// 71 type(s): crates/sunset-hle/src/modules/audio.rs:1417, crates/sunset-hle/src/modules/audio.rs:1420, crates/sunset-hle/src/modules/audio.rs:1424, crates/sunset-hle/src/modules/audio.rs:1625, crates/sunset-hle/src/modules/gameinput/haptics.rs:241, crates/sunset-hle/src/modules/gameinput/haptics.rs:507 ...
+extern "win64" fn callee_5(a0: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     0x5EED
 }
 
-// 10 type(s): crates/sunset-hle/src/mapmouse.rs:515, crates/sunset-hle/src/mapmouse.rs:545, crates/sunset-hle/src/mapmouse.rs:562, crates/sunset-hle/src/modules/audio.rs:1421, crates/sunset-hle/src/modules/xasync.rs:42, crates/sunset-hle/src/modules/xasync.rs:43 ...
-extern "win64" fn callee_3(a0: u64) {
+// 12 type(s): crates/sunset-hle/src/mapmouse.rs:515, crates/sunset-hle/src/mapmouse.rs:545, crates/sunset-hle/src/mapmouse.rs:562, crates/sunset-hle/src/modules/audio.rs:1421, crates/sunset-hle/src/modules/xasync.rs:42, crates/sunset-hle/src/modules/xasync.rs:43 ...
+extern "win64" fn callee_6(a0: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
 }
 
+// 2 type(s): apps/sunset/src/sunset_weather.rs:257, apps/sunset/src/sunset_weather.rs:263
+extern "win64" fn callee_7(a0: u64, a1: f32) -> f32 {
+    assert_eq!(a0, 0x1000_0000_0000_0001);
+    assert_eq!(a1, 2.5_f32);
+    0.25
+}
+
 // 2 type(s): crates/sunset-hle/src/mapmouse.rs:679, apps/sunset/src/effects.rs:141
-extern "win64" fn callee_4(a0: u64, a1: f32, a2: u64) -> u64 {
+extern "win64" fn callee_8(a0: u64, a1: f32, a2: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 2.5_f32);
     assert_eq!(a2, 0x1000_0000_0000_0003);
     0x5EED
 }
 
-// 36 type(s): crates/sunset-hle/src/mapmouse.rs:638, crates/sunset-hle/src/modules/audio.rs:1419, crates/sunset-hle/src/modules/gameinput/playstation.rs:681, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:46, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:53, crates/sunset-hle/src/modules/media.rs:227 ...
-extern "win64" fn callee_5(a0: u64, a1: u64) -> u64 {
+// 1 type(s): apps/sunset/src/sunset_weather.rs:251
+extern "win64" fn callee_9(a0: u64, a1: f32, a2: u64) {
+    assert_eq!(a0, 0x1000_0000_0000_0001);
+    assert_eq!(a1, 2.5_f32);
+    assert_eq!(a2, 0x1000_0000_0000_0003);
+}
+
+// 41 type(s): crates/sunset-hle/src/mapmouse.rs:638, crates/sunset-hle/src/modules/audio.rs:1419, crates/sunset-hle/src/modules/gameinput/playstation.rs:681, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:46, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:53, crates/sunset-hle/src/modules/media.rs:227 ...
+extern "win64" fn callee_10(a0: u64, a1: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     0x5EED
 }
 
-// 16 type(s): crates/sunset-hle/src/mapmouse.rs:416, crates/sunset-hle/src/mapmouse.rs:516, crates/sunset-hle/src/mapmouse.rs:549, crates/sunset-hle/src/mapmouse.rs:618, crates/sunset-hle/src/mapmouse.rs:619, crates/sunset-hle/src/mapmouse.rs:665 ...
-extern "win64" fn callee_6(a0: u64, a1: u64) {
+// 20 type(s): crates/sunset-hle/src/mapmouse.rs:416, crates/sunset-hle/src/mapmouse.rs:516, crates/sunset-hle/src/mapmouse.rs:549, crates/sunset-hle/src/mapmouse.rs:618, crates/sunset-hle/src/mapmouse.rs:619, crates/sunset-hle/src/mapmouse.rs:665 ...
+extern "win64" fn callee_11(a0: u64, a1: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
 }
 
 // 1 type(s): crates/sunset-hle/src/mapmouse.rs:486
-extern "win64" fn callee_7(a0: u64, a1: u64, a2: f32, a3: u64) -> u64 {
+extern "win64" fn callee_12(a0: u64, a1: u64, a2: f32, a3: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 3.5_f32);
@@ -58,8 +92,8 @@ extern "win64" fn callee_7(a0: u64, a1: u64, a2: f32, a3: u64) -> u64 {
     0x5EED
 }
 
-// 32 type(s): crates/sunset-hle/src/modules/audio.rs:1416, crates/sunset-hle/src/modules/files.rs:772, crates/sunset-hle/src/modules/files.rs:783, crates/sunset-hle/src/modules/files.rs:790, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:50, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:51 ...
-extern "win64" fn callee_8(a0: u64, a1: u64, a2: u64) -> u64 {
+// 34 type(s): crates/sunset-hle/src/modules/audio.rs:1416, crates/sunset-hle/src/modules/files.rs:772, crates/sunset-hle/src/modules/files.rs:783, crates/sunset-hle/src/modules/files.rs:790, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:50, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:51 ...
+extern "win64" fn callee_13(a0: u64, a1: u64, a2: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -67,14 +101,14 @@ extern "win64" fn callee_8(a0: u64, a1: u64, a2: u64) -> u64 {
 }
 
 // 9 type(s): crates/sunset-hle/src/mapmouse.rs:664, crates/sunset-hle/src/modules/gameinput/ps5_rumble.rs:31, crates/sunset-hle/src/modules/xasync.rs:41, crates/sunset-hle/src/prompts/hook.rs:77, crates/sunset-gpu/src/list/wait_tests.rs:93, crates/sunset-game/src/prompts/hook.rs:77 ...
-extern "win64" fn callee_9(a0: u64, a1: u64, a2: u64) {
+extern "win64" fn callee_14(a0: u64, a1: u64, a2: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
 }
 
 // 29 type(s): crates/sunset-hle/src/modules/bink.rs:99, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:49, crates/sunset-hle/src/modules/media.rs:215, crates/sunset-hle/src/modules/media.rs:226, apps/sunset/src/copyback.rs:456, apps/sunset/src/copyback.rs:484 ...
-extern "win64" fn callee_10(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 {
+extern "win64" fn callee_15(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -83,15 +117,15 @@ extern "win64" fn callee_10(a0: u64, a1: u64, a2: u64, a3: u64) -> u64 {
 }
 
 // 1 type(s): crates/sunset-gpu/src/bvh.rs:131
-extern "win64" fn callee_11(a0: u64, a1: u64, a2: u64, a3: u64) {
+extern "win64" fn callee_16(a0: u64, a1: u64, a2: u64, a3: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
     assert_eq!(a3, 0x1000_0000_0000_0004);
 }
 
-// 10 type(s): crates/sunset-hle/src/spatial_fallback.rs:42, apps/sunset/src/copyback.rs:295, apps/sunset/src/copyback.rs:345, apps/sunset/src/copyback.rs:403, apps/sunset/src/heap_events.rs:1210, apps/sunset/src/hooks.rs:1967 ...
-extern "win64" fn callee_12(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 {
+// 10 type(s): crates/sunset-hle/src/spatial_fallback.rs:42, apps/sunset/src/copyback.rs:295, apps/sunset/src/copyback.rs:345, apps/sunset/src/copyback.rs:403, apps/sunset/src/heap_events.rs:1213, apps/sunset/src/hooks.rs:1967 ...
+extern "win64" fn callee_17(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -101,7 +135,7 @@ extern "win64" fn callee_12(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 
 }
 
 // 2 type(s): crates/sunset-gpu/src/list/wait_tests.rs:187, crates/sunset-gpu/src/list/wait_tests.rs:265
-extern "win64" fn callee_13(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) {
+extern "win64" fn callee_18(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -109,8 +143,8 @@ extern "win64" fn callee_13(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) {
     assert_eq!(a4, 0x1000_0000_0000_0005);
 }
 
-// 3 type(s): crates/sunset-hle/src/modules/audio.rs:1418, crates/sunset-hle/src/modules/media.rs:189, apps/sunset/src/heap_events.rs:1150
-extern "win64" fn callee_14(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 {
+// 3 type(s): crates/sunset-hle/src/modules/audio.rs:1418, crates/sunset-hle/src/modules/media.rs:189, apps/sunset/src/heap_events.rs:1153
+extern "win64" fn callee_19(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -121,7 +155,7 @@ extern "win64" fn callee_14(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64
 }
 
 // 2 type(s): crates/sunset-hle/src/modules/gameinput.rs:850, crates/sunset-gpu/src/list/wait_tests.rs:131
-extern "win64" fn callee_15(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) {
+extern "win64" fn callee_20(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -131,7 +165,7 @@ extern "win64" fn callee_15(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64
 }
 
 // 5 type(s): crates/sunset-hle/src/modules/media.rs:197, crates/sunset-hle/src/modules/media.rs:206, apps/sunset/src/copyback.rs:249, apps/sunset/src/hooks.rs:2634, apps/sunset/src/pieces.rs:202
-extern "win64" fn callee_16(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 {
+extern "win64" fn callee_21(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -142,8 +176,19 @@ extern "win64" fn callee_16(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64
     0x5EED
 }
 
+// 1 type(s): apps/sunset/src/sunset_view_guard.rs:266
+extern "win64" fn callee_22(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64) {
+    assert_eq!(a0, 0x1000_0000_0000_0001);
+    assert_eq!(a1, 0x1000_0000_0000_0002);
+    assert_eq!(a2, 0x1000_0000_0000_0003);
+    assert_eq!(a3, 0x1000_0000_0000_0004);
+    assert_eq!(a4, 0x1000_0000_0000_0005);
+    assert_eq!(a5, 0x1000_0000_0000_0006);
+    assert_eq!(a6, 0x1000_0000_0000_0007);
+}
+
 // 1 type(s): crates/sunset-hle/src/modules/media.rs:216
-extern "win64" fn callee_17(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 {
+extern "win64" fn callee_23(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -156,7 +201,7 @@ extern "win64" fn callee_17(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64
 }
 
 // 2 type(s): apps/sunset/src/mips.rs:1591, apps/sunset/src/pieces.rs:357
-extern "win64" fn callee_18(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64) -> u64 {
+extern "win64" fn callee_24(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -170,7 +215,7 @@ extern "win64" fn callee_18(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64
 }
 
 // 1 type(s): apps/sunset/src/mips.rs:259
-extern "win64" fn callee_19(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64, a9: u64) -> u64 {
+extern "win64" fn callee_25(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, a6: u64, a7: u64, a8: u64, a9: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
     assert_eq!(a2, 0x1000_0000_0000_0003);
@@ -193,58 +238,76 @@ fn every_converted_shape_takes_its_arguments_as_win64() {
     let f: extern "win64" fn() = unsafe { std::mem::transmute(callee_1 as *const ()) };
     f();
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64) -> u64 = unsafe { std::mem::transmute(callee_2 as *const ()) };
+    let f: extern "win64" fn(f32) -> f32 = unsafe { std::mem::transmute(callee_2 as *const ()) };
+    assert_eq!(f(1.5), 0.25);
+    // SAFETY: the callee has exactly this signature.
+    let f: extern "win64" fn(f32, u64) = unsafe { std::mem::transmute(callee_3 as *const ()) };
+    f(1.5, 0x1000_0000_0000_0002);
+    // SAFETY: the callee has exactly this signature.
+    let f: extern "win64" fn(f32, u64, u64, u64) = unsafe { std::mem::transmute(callee_4 as *const ()) };
+    f(1.5, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004);
+    // SAFETY: the callee has exactly this signature.
+    let f: extern "win64" fn(u64) -> u64 = unsafe { std::mem::transmute(callee_5 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64) = unsafe { std::mem::transmute(callee_3 as *const ()) };
+    let f: extern "win64" fn(u64) = unsafe { std::mem::transmute(callee_6 as *const ()) };
     f(0x1000_0000_0000_0001);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, f32, u64) -> u64 = unsafe { std::mem::transmute(callee_4 as *const ()) };
+    let f: extern "win64" fn(u64, f32) -> f32 = unsafe { std::mem::transmute(callee_7 as *const ()) };
+    assert_eq!(f(0x1000_0000_0000_0001, 2.5), 0.25);
+    // SAFETY: the callee has exactly this signature.
+    let f: extern "win64" fn(u64, f32, u64) -> u64 = unsafe { std::mem::transmute(callee_8 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 2.5, 0x1000_0000_0000_0003), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(callee_5 as *const ()) };
+    let f: extern "win64" fn(u64, f32, u64) = unsafe { std::mem::transmute(callee_9 as *const ()) };
+    f(0x1000_0000_0000_0001, 2.5, 0x1000_0000_0000_0003);
+    // SAFETY: the callee has exactly this signature.
+    let f: extern "win64" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(callee_10 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64) = unsafe { std::mem::transmute(callee_6 as *const ()) };
+    let f: extern "win64" fn(u64, u64) = unsafe { std::mem::transmute(callee_11 as *const ()) };
     f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, f32, u64) -> u64 = unsafe { std::mem::transmute(callee_7 as *const ()) };
+    let f: extern "win64" fn(u64, u64, f32, u64) -> u64 = unsafe { std::mem::transmute(callee_12 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 3.5, 0x1000_0000_0000_0004), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_8 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_13 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64) = unsafe { std::mem::transmute(callee_9 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64) = unsafe { std::mem::transmute(callee_14 as *const ()) };
     f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_10 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_15 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_11 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_16 as *const ()) };
     f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_12 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_17 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_13 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_18 as *const ()) };
     f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_14 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_19 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_15 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_20 as *const ()) };
     f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_16 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_21 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006, 0x1000_0000_0000_0007), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_17 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64) = unsafe { std::mem::transmute(callee_22 as *const ()) };
+    f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006, 0x1000_0000_0000_0007);
+    // SAFETY: the callee has exactly this signature.
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_23 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006, 0x1000_0000_0000_0007, 0x1000_0000_0000_0008), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_18 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_24 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006, 0x1000_0000_0000_0007, 0x1000_0000_0000_0008, 0x1000_0000_0000_0009), 0x5EED);
     // SAFETY: the callee has exactly this signature.
-    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_19 as *const ()) };
+    let f: extern "win64" fn(u64, u64, u64, u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(callee_25 as *const ()) };
     assert_eq!(f(0x1000_0000_0000_0001, 0x1000_0000_0000_0002, 0x1000_0000_0000_0003, 0x1000_0000_0000_0004, 0x1000_0000_0000_0005, 0x1000_0000_0000_0006, 0x1000_0000_0000_0007, 0x1000_0000_0000_0008, 0x1000_0000_0000_0009, 0x1000_0000_0000_000a), 0x5EED);
 }
 

@@ -181,7 +181,6 @@ static STATE: Mutex<Option<State>> = Mutex::new(None);
 /// hook reads while none does.
 static QUEUED: AtomicBool = AtomicBool::new(false);
 include!("settings/sunset_settle.rs"); // Sunset (tools/sunset/hooks.py)
-include!("settings/sunset_sweep.rs"); // Sunset (tools/sunset/hooks.py)
 /// The title's settings manager update's condition was hooked: a change
 /// made while the title runs takes effect at once, and [`asking`] runs
 /// every frame (the LOD scale's hold rides on it).
@@ -848,7 +847,6 @@ pub fn hooked(manager: &'static SettingsManager, live: bool) {
         s.manager = Some(manager);
         s.live = live;
     }
-    sunset_sweep_start(); // Sunset (tools/sunset/hooks.py)
     #[cfg(feature = "diagnostics")]
     if live {
         let _ = count::TABLE.set(manager);
