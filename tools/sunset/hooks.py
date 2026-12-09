@@ -6,6 +6,16 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = [
+    # zlib chunks through libdeflate first, zlib-rs for what it refuses (Darner a2f351d8, sunset_inflate.rs).
+    ("crates/sunset-hle/src/modules/dstorage.rs",
+     "fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {\n",
+     "mod sunset_inflate; // Sunset (tools/sunset/hooks.py)\nfn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {\n"),
+    ("crates/sunset-hle/src/modules/dstorage.rs",
+     "stats::timed(Phase::Inflate, || inflate_into(source, out))",
+     "stats::timed(Phase::Inflate, || sunset_inflate::on().then(|| sunset_inflate::inflate(source, out)).flatten().map_or_else(|| inflate_into(source, out), Ok)) // Sunset (tools/sunset/hooks.py)"),
+    ("crates/sunset-hle/src/modules/dstorage.rs",
+     "        sunset_gpu::on_report(stats::report);\n",
+     "        sunset_gpu::on_report(stats::report);\n        #[cfg(feature = \"diagnostics\")]\n        sunset_gpu::on_report(sunset_inflate::report); // Sunset (tools/sunset/hooks.py)\n"),
     # Empty texture heaps kept while the card is over its target (sunset_spares.rs).
     ("crates/sunset-gpu/src/cardmem.rs",
      "        _ => SPARES_TIGHT,\n",

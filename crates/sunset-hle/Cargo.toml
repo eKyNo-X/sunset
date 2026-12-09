@@ -16,6 +16,7 @@ sunset-formats.workspace = true
 sunset-game.workspace = true
 opus-pure.workspace = true
 zlib-rs.workspace = true
+libdeflater.workspace = true
 blake3.workspace = true
 tracing.workspace = true
 sunset-tracy.workspace = true

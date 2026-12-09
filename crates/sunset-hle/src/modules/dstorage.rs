@@ -631,6 +631,8 @@ fn scheduler() -> Option<&'static Scheduler> {
         tracing::debug!(workers = started, "dstorage: workers");
         #[cfg(feature = "diagnostics")]
         sunset_gpu::on_report(stats::report);
+        #[cfg(feature = "diagnostics")]
+        sunset_gpu::on_report(sunset_inflate::report); // Sunset (tools/sunset/hooks.py)
     });
     Some(scheduler)
 }
@@ -1342,9 +1344,10 @@ fn unpack(request: &Request, bc: u8, tables: Option<&Tables>, source: &[u8], out
 /// Inflates a zlib stream into `out`, returning the bytes written. A stream
 /// that ends short of `out` passes: the title's chunks fill it exactly, and
 /// nothing says that is required.
+mod sunset_inflate; // Sunset (tools/sunset/hooks.py)
 fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
     let _zone = sunset_tracy::zone!("dstorage: inflate");
-    stats::timed(Phase::Inflate, || inflate_into(source, out))
+    stats::timed(Phase::Inflate, || sunset_inflate::on().then(|| sunset_inflate::inflate(source, out)).flatten().map_or_else(|| inflate_into(source, out), Ok)) // Sunset (tools/sunset/hooks.py)
 }
 
 fn inflate_into(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {

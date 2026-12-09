@@ -46,6 +46,9 @@ memchr = "2.8.3"
 iced-x86 = { version = "1.22.0", default-features = false, features = ["std", "decoder", "instr_info"] }
 # SIMD-accelerated pure-Rust zlib/deflate (Zlib license, runtime AVX2/SSE4.2 dispatch).
 zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }
+# libdeflate (MIT, built from C with `cc`) through `libdeflater` (Apache-2.0): whole-buffer zlib decoding
+# for DirectStorage chunks (Darner a2f351d8, crates/sunset-hle/src/modules/dstorage/sunset_inflate.rs).
+libdeflater = "1.26.1"
 walkdir = "2.5.1"
 # Sunset Linux: the sunset_linux crates' tests (sunset-linux-host, sunset-linux-os).
 tempfile = "3.27.0"
