@@ -240,7 +240,7 @@ enum Command {
         /// Remove the "Sunset (shader heap)" profile (requires Administrator).
         #[arg(long, conflicts_with_all = ["mb", "exes"])]
         remove: bool,
-        /// Extra executable names to include alongside `sunset.exe`.
+        /// Extra executables to check by name or full path; --mb installs by basename.
         #[arg(long = "exe", value_name = "EXE")]
         exes: Vec<String>,
     },
@@ -351,25 +351,25 @@ fn main() -> Result<()> {
             card_budget,
             title_args,
         } => {
-            // Save the real profile name, then apply the mod alias before
+            // Save the real executable path, then apply the mod alias before
             // querying the driver. Loading `nvapi64.dll` can pull in a
             // `winmm.dll` proxy beside sunset.exe as its own dependency.
             // A proxy or mod reads the process' name once, in its
             // `DllMain`, so `SUNSET_HOST_NAME` (see `host_name::apply`) has to
             // be in place by then, or a patch gated on that name stays off.
             #[cfg(any(windows, sunset_linux))]
-            let own = nvprofile::own_name();
+            let own = nvprofile::own_path();
             let host = execute.then(host_name::apply);
             #[cfg(any(windows, sunset_linux))]
-            let heap = nvprofile::query_heap_mb(&own);
+            let read = nvprofile::startup_heap(own);
             #[cfg(not(any(windows, sunset_linux)))]
-            let heap = None;
-            sunset_hle::settings::shader_heap_is(heap);
+            let read: Option<(Option<u32>, bool)> = None;
+            sunset_hle::settings::shader_heap_is(read.map(|(mb, _)| mb));
             // The start options chosen in the settings menu, where the
             // environment and the command line leave them.
             let (stream_budget, card_budget) = run::menu_choices(&exe, stream_budget, card_budget);
             if let Some(host) = host {
-                advisor::check(heap);
+                advisor::check(read.and_then(|(mb, same_profile)| same_profile.then_some(mb)));
                 mods::load_all(host);
             }
             run::run(
@@ -395,13 +395,13 @@ fn main() -> Result<()> {
         Command::ZipLogs => ziplogs::run(),
         #[cfg(any(windows, sunset_linux))]
         Command::NvProfile { mb, remove, exes } => {
-            let names = nvprofile::exe_names(Some(&nvprofile::own_name()), &exes);
             if remove {
                 nvprofile::remove()
             } else if let Some(mb) = mb {
+                let names = nvprofile::exe_names(Some(&nvprofile::own_name()), &exes);
                 nvprofile::install(mb, &names)
             } else {
-                nvprofile::status(&names)
+                nvprofile::status(&exes)
             }
         }
     }

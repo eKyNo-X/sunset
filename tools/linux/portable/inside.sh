@@ -77,6 +77,7 @@ LBIN=/build/src/launcher/target/release/sunset-launcher; [ -x "$LBIN" ]
 step "package folder $NAME"
 D=/build/out/$NAME; rm -rf "$D"; mkdir -p "$D/lib" "$D/licenses"
 cp "$BIN" "$LBIN" "$D/"; strip --strip-debug "$D/sunset-launcher"
+[ -f /build/src/launcher/assets/logo.png ] && cp /build/src/launcher/assets/logo.png "$D/logo.png"   # the launcher shows it from beside itself
 patchelf --set-rpath '$ORIGIN/lib' "$D/sunset-launcher"
 cp -r /build/shaders/target/shader-replace "$D/shader-replace"
 cp -L "$P/lib/libvkd3d-proton-d3d12.so" "$P/lib/libvkd3d-proton-d3d12core.so" "$P/lib/libdxcompiler.so" "$D/lib/"

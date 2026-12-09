@@ -3,6 +3,12 @@
 
 fn main() {
     println!("cargo:rerun-if-changed=d3d12ma");
+    // The directory line covers files added or removed; these name the files
+    // compiled below and the header both of them include, so an edit of one
+    // reruns the build even where a directory timestamp would not.
+    println!("cargo:rerun-if-changed=d3d12ma/D3D12MemAlloc.cpp");
+    println!("cargo:rerun-if-changed=d3d12ma/D3D12MemAlloc.h");
+    println!("cargo:rerun-if-changed=d3d12ma/shim.cpp");
     // Sunset Linux: on Linux the host's Direct3D 12 is vkd3d-proton's native build.
     if std::env::var_os("CARGO_CFG_SUNSET_LINUX").is_some() {
         sunset_linux();

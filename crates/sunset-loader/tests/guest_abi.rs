@@ -77,7 +77,7 @@ extern "win64" fn callee_10(a0: u64, a1: u64) -> u64 {
     0x5EED
 }
 
-// 20 type(s): crates/sunset-hle/src/mapmouse.rs:416, crates/sunset-hle/src/mapmouse.rs:516, crates/sunset-hle/src/mapmouse.rs:549, crates/sunset-hle/src/mapmouse.rs:618, crates/sunset-hle/src/mapmouse.rs:619, crates/sunset-hle/src/mapmouse.rs:665 ...
+// 19 type(s): crates/sunset-hle/src/mapmouse.rs:416, crates/sunset-hle/src/mapmouse.rs:516, crates/sunset-hle/src/mapmouse.rs:549, crates/sunset-hle/src/mapmouse.rs:618, crates/sunset-hle/src/mapmouse.rs:619, crates/sunset-hle/src/mapmouse.rs:665 ...
 extern "win64" fn callee_11(a0: u64, a1: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);

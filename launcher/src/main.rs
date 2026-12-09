@@ -23,6 +23,8 @@ const GREEN: Color32 = Color32::from_rgb(0x60, 0x8b, 0x4e);
 const LIGHT: Color32 = Color32::from_rgb(0x7c, 0xb6, 0x68);
 const RED: Color32 = Color32::from_rgb(0xf4, 0x47, 0x47);
 
+/// The sizes the game's resolution option offers (`sunset_game` settings).
+const GAME_SIZES: &[&str] = &["3840x2160", "5120x1440", "3440x1440", "2560x1440", "1920x1080", "1664x936", "1280x720"];
 const RESOLUTIONS: &[(&str, &str)] = &[("default", "res_default"), ("2560x1440", "1440p"), ("1920x1080", "1080p"), ("3840x2160", "4K")];
 const UPSCALERS: &[(&str, &str)] = &[("dlss", "DLSS"), ("fsr", "FSR"), ("off", "none")];
 const MODES: &[(&str, &str)] = &[("quality", "quality"), ("balanced", "balanced"), ("performance", "performance"), ("ultra performance", "ultra_perf"), ("native", "native")];
@@ -380,6 +382,8 @@ struct App {
     upscaler: usize, mode: usize, preset: usize, frame_rate: usize, frame_gen: usize, frame_gens: &'static [(&'static str, &'static str)], rt: bool, controls: usize, kb_drive: bool, azerty: bool,
     saves: Vec<SaveSet>, save: usize,
     status: String, logo: Option<egui::TextureHandle>,
+    /// The size in pixels of the screen the launcher is on ("default" resolution: the game's on that one).
+    screen: Option<(u32, u32)>,
     build: (String, Vec<String>),
     /// On its own: the game's executable and the folder of the native libraries.
     game: String, libs: String,
@@ -454,7 +458,7 @@ impl App {
             kb_drive: true,
             azerty: desktop_azerty(),
             saves: save_sets(), save: 0,
-            status: String::new(), logo, build: Default::default(),
+            status: String::new(), logo, screen: None, build: Default::default(),
             game: config("game").unwrap_or_default(),
             libs: config("libs").unwrap_or_else(default_libs),
             has_bench: bench_exists(),
@@ -502,7 +506,13 @@ impl App {
         let lib_path = format!("{}{}", self.libs, std::env::var("LD_LIBRARY_PATH").map(|v| format!(":{v}")).unwrap_or_default());
         let mut c = Command::new(bin);
         if let Some(splash) = splash_picture() { c.env("SUNSET_PRELOAD_SPLASH", splash); }
-        c.arg("play").arg(&self.game)
+        c.arg("play").arg(&self.game);
+        // "Default" resolution: the screen the launcher is on, where the game's size is one the game offers.
+        if let (true, Some((w, h))) = (RESOLUTIONS[self.resolution].0 == "default", self.screen) {
+            let size = format!("{w}x{h}");
+            if GAME_SIZES.contains(&size.as_str()) { c.arg("--res").arg(size); }
+        }
+        c
             .args(["--set", "SUNSET_UPDATE_CHECK=0", "--set", "SUNSET_PRELOAD=1"])
             .arg("--set").arg(format!("SUNSET_ASPECT={}", self.aspect()))
             .arg("--set").arg(format!("SUNSET_KEYBOARD_DRIVING={}", u8::from(self.kb_drive)))
@@ -613,6 +623,10 @@ fn group(ui: &mut egui::Ui, title: &str, f: impl FnOnce(&mut egui::Ui)) {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        if let Some(m) = ctx.input(|i| i.viewport().monitor_size) {
+            let px = ctx.pixels_per_point();
+            self.screen = Some(((m.x * px).round() as u32, (m.y * px).round() as u32));
+        }
         // The saves, always in front at the bottom.
         let content = egui::CentralPanel::default().show(ctx, |ui| egui::ScrollArea::vertical().id_salt("page").auto_shrink(false).show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -772,6 +786,9 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("Sunset").with_app_id("sunset-launcher")
             .with_inner_size([760.0, 960.0]).with_resizable(false),
+        // No wait on the compositor's frame callbacks: hidden behind the game's window, a vsynced
+        // swap blocks the event loop and the desktop reports the launcher as not responding.
+        vsync: false,
         ..Default::default()
     };
     eframe::run_native("Sunset", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))

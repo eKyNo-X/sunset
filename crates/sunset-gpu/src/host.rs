@@ -3210,6 +3210,20 @@ fn create() -> windows::core::Result<Host> {
         let adapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))
             .and_then(|factory| factory.EnumAdapterByLuid::<IDXGIAdapter3>(device.GetAdapterLuid()))
             .ok();
+        // NVIDIA's graphics stages read user data at rows the driver cannot know
+        // (`sunset_shader::emit::USER_ZERO`), whichever way the device was chosen;
+        // `SUNSET_HOST_FLOAT` only acts there too.
+        let nvidia = adapter
+            .as_ref()
+            .and_then(|a| a.GetDesc1().ok())
+            .is_some_and(|d| d.VendorId == 0x10de);
+        sunset_shader::emit::set_host_nvidia(nvidia);
+        if nvidia && sunset_shader::emit::host_float_bits() != 0 {
+            tracing::info!(
+                bits = sunset_shader::emit::host_float_bits(),
+                "NVIDIA float forms enabled (SUNSET_HOST_FLOAT: FMax/FMin, med3 clamp, legacy_mul)"
+            );
+        }
         if native {
             set_windows_identity(adapter.as_ref().and_then(|adapter| windows_pipeline_identity(adapter, pix)));
         }

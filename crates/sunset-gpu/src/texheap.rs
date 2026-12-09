@@ -334,8 +334,8 @@ fn piece_for(
     // discard or clear before its first use and the residency priority the
     // committed path gives it; the late reads of #1181 are of textures the
     // title samples, not of its targets.
-    if target {
-        return None;
+    if target && !cfg!(sunset_linux) {
+        return None; // Sunset: targets too on Linux (tools/sunset/hooks.py)
     }
     // As `d3d12ma/shim.cpp` `on_4k`.
     let mut small = false;

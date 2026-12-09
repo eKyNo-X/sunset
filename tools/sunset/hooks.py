@@ -332,6 +332,11 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
     ("apps/sunset/src/run.rs",
      "    sunset_loader::report_crashes();\n",
      "    sunset_loader::report_crashes();\n    sunset_loader::patches_start(image.base()); // Sunset: console instructions replaced at their first fault (tools/sunset/hooks.py)\n"),
+    # Render and depth targets in the heaps that stay too (Linux): the title also reads targets it released, 10 s to
+    # over 2 min later (video session 2026-12-09, larp #1181 reports); vkd3d-proton discards a placed target at its first use.
+    ("crates/sunset-gpu/src/texheap.rs",
+     "    if target {\n        return None;\n    }\n",
+     "    if target && !cfg!(sunset_linux) {\n        return None; // Sunset: targets too on Linux (tools/sunset/hooks.py)\n    }\n"),
 ]
 bad = 0
 for path, old, new in HOOKS:
