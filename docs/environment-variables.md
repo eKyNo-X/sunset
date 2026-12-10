@@ -8,6 +8,11 @@ Use the global `--lang <TAG>` option to choose the display language for a comman
 
 | Command | Description |
 |---|---|
+| `sunset.exe inspect <PE> [--imports] [--exports]` | Shows a PE image's headers, sections, imports, TLS, and build ID; the optional switches list imported or exported functions. |
+| `sunset.exe census [PATH ...] [--strict] [--missing]` | Summarises import coverage under the supplied paths, defaulting to `SUNSET_GAME_DIR`; `--strict` excludes host pass-through and `--missing` lists uncovered imports. |
+| `sunset.exe lib-exports <LIB> [--list]` | Lists export pairs described by an import library; `--list` prints every pair instead of counts per DLL. |
+| `sunset.exe shader-info <PATH ...> [--verbose] [--disasm]` | Finds shader containers in files or directories (including uncompressed engine archives); `--disasm` also prints decoded native instructions and implies `--verbose`. |
+| `sunset.exe translate <PATH ...> [--validate] [--pipelines] [--list] [--jobs <N>]` | Translates shader containers and SGD5 files; `--validate` checks DXIL, `--pipelines` also creates host D3D12 pipelines, and `--jobs` sets worker threads (default: logical core count). |
 | `sunset.exe nv-profile` | Shows the current NVIDIA driver shader heap (`0x001ABC0F`) setting for `sunset.exe` (no Admin needed). |
 | `sunset.exe nv-profile --mb 2048` *(or `1024`)* | Creates/updates the `"Sunset (shader heap)"` NVIDIA driver profile (run from **Administrator** PowerShell/CMD). |
 | `sunset.exe nv-profile --remove` | Removes the `"Sunset (shader heap)"` NVIDIA profile (requires Administrator). |
@@ -22,6 +27,7 @@ Use the global `--lang <TAG>` option to choose the display language for a comman
 ## 2. Environment Variables (`SUNSET_*`)
 
 
+
 ### Input, Mouse & DualSense
 | Variable | Values | Default | Description |
 |---|---|---|---|
@@ -33,7 +39,7 @@ Use the global `--lang <TAG>` option to choose the display language for a comman
 | `SUNSET_WHEEL_SCROLL_INVERT` | `0`, `1` | `0` | Inverts scroll-wheel weapon/radio cycling direction. |
 | `SUNSET_VEHICLE_AUTO_CENTER` | `1`/`on`, `auto`, `0`/`off` | `1` (on) | `0` keeps the vehicle camera where you left it (no auto-center); `auto` holds it free for 1.5 s after mouse motion, then auto-centers smoothly (build 1.0.2.1). Also `vehicle_auto_center` in `controls.ini`. |
 | `SUNSET_KEYBOARD_DRIVING` | `0`, `1` | `1` in Classic PC, `0` otherwise | At the wheel, W / S are gas / brake, A / D steer, Space is the handbrake, and Shift / Ctrl lean (build 1.0.2.1). Also `keyboard_driving` in `controls.ini`. |
-| `SUNSET_PROMPTS` | `auto`, `playstation`, `keys`, `xbox` | `auto` | In-game button icon style, chosen once at start. `auto` = key caps with `SUNSET_CONTROLS=mnk` or when no controller is connected, PlayStation symbols if a DualSense/DS4 is connected, otherwise Xbox; `keys` = PC keyboard key caps. |
+| `SUNSET_PROMPTS` | `auto`, `playstation`, `keys`, `xbox` | `auto` | In-game button icon style. `auto` with `SUNSET_CONTROLS=auto` follows the last device used (key caps for keyboard/mouse, PlayStation symbols for a DualSense/DS4, otherwise Xbox), switching prompts already on screen; with `SUNSET_CONTROLS=mnk`/`pad` it is chosen once at start (key caps with `mnk` or when no controller is connected, PlayStation symbols if a DualSense/DS4 is connected, otherwise Xbox); `keys` = PC keyboard key caps. |
 | `SUNSET_DS_TRIGGERS` | `0`/`off`, `1`/`on`, `2`, `3` | auto (active while a PS pad is connected, including late-connected pads) | `1` forces the title's native PS5 adaptive triggers (`ps5_trigger`), dynamic light bar, R2 vehicle throttle notch, and PS5 rumble curve (build 1.0.2.1); `0` disables all hooks; `2` fixed strong test; `3` PS5 preset demo. Triggers are automatically released (`0x05`) and motors stopped on exit. |
 | `SUNSET_DS_TRIGGER_STRENGTH` | `strong`, `medium`, `weak`, `off` | `strong` | Live adaptive-trigger force intensity scaling, matching the console trigger effect intensity setting. Also adjustable live in `F10 → Controls`. |
 | `SUNSET_DS_TRIGGER_RUMBLE` | `wall` | dynamic vibration (`0x26`) | Scalar trigger rumble fallback style: default uses dynamic 28–80 Hz vibration (`0x26`); set `wall` for rigid feedback (`0x21`). |
@@ -93,13 +99,14 @@ Use the global `--lang <TAG>` option to choose the display language for a comman
 | `SUNSET_FLIGHT_MOUSE` | `1` to enable | off | In an aircraft's pilot seat, with flight keys bound (`flight_*`), the mouse flies pitch / roll instead of turning the camera (`flight_mouse`). Needs build 1.0.2.1. |
 | `SUNSET_MAP_MOUSE` | `0` to disable, `wheel` for the wheel only | on (mouse & keyboard) | Mouse on the world map: click = waypoint, drag = pan, wheel = zoom, right click = back. `wheel`: the mouse stays captured on the map (no cursor; moving it does nothing there), the map is moved with the keys, each wheel notch zooms as a trigger press does, and the buttons keep their usual pad buttons (LMB / RMB are the triggers, which zoom too). |
 | `SUNSET_FIRST_PERSON` | `0`, `1` | `0` | The title's own first-person view (also the `F10` `first_person` row and `F7` in game). Game build 1.0.2.1 only. |
-| `SUNSET_PERF_OVERLAY` | `mini` or `small` (small panel); `1`, `medium` or any other value (medium panel); `0`, `off` or blank (no panel) | off | Shows the performance panel (frame rate/time and the layer's counters) from the start; `F9` toggles it in game. Case and surrounding spaces are ignored. Set, it fixes the `F10` menu's start panel row. |
+| `SUNSET_PERF_OVERLAY` | `mini` or `small` (small panel); `1`, `medium` or any other value (medium panel); `0`, `off` or blank (no panel) | off | Shows the performance panel (frame rate/time and the layer's counters) from the start; `F9` toggles it in game. Case and surrounding spaces are ignored. Set and not blank, it fixes the `F10` menu's start panel row; blank, the row's saved choice is used. |
 | `SUNSET_STRETCH` | `0`, `1` | `0` (off) | `1` stretches the picture to the window instead of keeping its aspect with black letter/pillar-box bars on non-16:9 windows. |
 
 ### Audio
 | Variable | Values | Default | Description |
 |---|---|---|---|
 | `SUNSET_DSP_REVERB` | `0`, `1` | `1` | Set `0` to bypass the CPU convolution reverb. Convolution streams pass their dry input through with the DSP command's gain ramp; useful for comparing audio stutter, but changes the sound. |
+| `SUNSET_XMA_PRIORITY` | `-2` to `2` (Windows thread priority offset; clamped) | `1` (above normal) | Priority of the XMA audio decoder thread. Unset, it runs above normal. `0` keeps it at normal priority, for a CPU with enough cores that the decoder should stay out of the way of everything else. If the thread does not start, `play.log` says so and there is nothing to wake. |
 
 ### Mods, AMD Workarounds, Performance & Diagnostics
 | Variable | Values | Default | Description |

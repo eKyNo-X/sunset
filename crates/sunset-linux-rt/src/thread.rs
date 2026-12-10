@@ -517,6 +517,7 @@ pub extern "system" fn GetCurrentThreadId() -> u32 {
     sys::gettid()
 }
 
+#[unsafe(no_mangle)]
 pub extern "system" fn GetThreadId(h: usize) -> u32 {
     thread_or_error(h).map_or(0, |t| t.tid())
 }

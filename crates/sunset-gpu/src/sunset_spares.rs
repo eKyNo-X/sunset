@@ -11,3 +11,12 @@ pub(crate) const SPARES_TIGHT: usize = 16;
 pub(crate) fn tight() -> usize {
     SPARES_TIGHT.min(crate::cardmem::SPARES_ROOM)
 }
+
+/// Empty heaps of ours (`crate::heaps`) a kind keeps before giving one back to the driver. Upstream keeps one:
+/// in a streaming burst (2.5 GB in 5 s of DirectStorage reads, each landing through upload memory) heaps of
+/// upload memory are made and released over and over, and every vkAllocateMemory / vkFreeMemory waits on the
+/// driver's global lock, where the storage workers and the title's threads then queue (dg-05, perf dg-08 and
+/// nc-02, 2026-12-10). System-memory kinds keep 4 (512 MiB); the card keeps 1, as upstream.
+pub(crate) fn heap_spares(kind: usize) -> usize {
+    if kind == crate::heaps::Kind::Card as usize { 1 } else { 4 }
+}

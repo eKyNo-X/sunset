@@ -37,13 +37,13 @@ extern "win64" fn callee_4(a0: f32, a1: u64, a2: u64, a3: u64) {
     assert_eq!(a3, 0x1000_0000_0000_0004);
 }
 
-// 72 type(s): crates/sunset-hle/src/modules/audio.rs:1417, crates/sunset-hle/src/modules/audio.rs:1420, crates/sunset-hle/src/modules/audio.rs:1424, crates/sunset-hle/src/modules/audio.rs:1625, crates/sunset-hle/src/modules/gameinput/haptics.rs:257, crates/sunset-hle/src/modules/gameinput/haptics.rs:521 ...
+// 72 type(s): crates/sunset-hle/src/modules/audio.rs:1500, crates/sunset-hle/src/modules/audio.rs:1503, crates/sunset-hle/src/modules/audio.rs:1507, crates/sunset-hle/src/modules/audio.rs:1721, crates/sunset-hle/src/modules/gameinput/haptics.rs:257, crates/sunset-hle/src/modules/gameinput/haptics.rs:521 ...
 extern "win64" fn callee_5(a0: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     0x5EED
 }
 
-// 13 type(s): crates/sunset-hle/src/mapmouse.rs:515, crates/sunset-hle/src/mapmouse.rs:545, crates/sunset-hle/src/mapmouse.rs:562, crates/sunset-hle/src/modules/audio.rs:1421, crates/sunset-hle/src/modules/xasync.rs:42, crates/sunset-hle/src/modules/xasync.rs:43 ...
+// 13 type(s): crates/sunset-hle/src/mapmouse.rs:515, crates/sunset-hle/src/mapmouse.rs:545, crates/sunset-hle/src/mapmouse.rs:562, crates/sunset-hle/src/modules/audio.rs:1504, crates/sunset-hle/src/modules/xasync.rs:42, crates/sunset-hle/src/modules/xasync.rs:43 ...
 extern "win64" fn callee_6(a0: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
 }
@@ -70,7 +70,7 @@ extern "win64" fn callee_9(a0: u64, a1: f32, a2: u64) {
     assert_eq!(a2, 0x1000_0000_0000_0003);
 }
 
-// 41 type(s): crates/sunset-hle/src/mapmouse.rs:638, crates/sunset-hle/src/modules/audio.rs:1419, crates/sunset-hle/src/modules/gameinput/playstation.rs:681, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:46, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:53, crates/sunset-hle/src/modules/media.rs:227 ...
+// 41 type(s): crates/sunset-hle/src/mapmouse.rs:638, crates/sunset-hle/src/modules/audio.rs:1502, crates/sunset-hle/src/modules/gameinput/playstation.rs:683, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:46, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:53, crates/sunset-hle/src/modules/media.rs:227 ...
 extern "win64" fn callee_10(a0: u64, a1: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
@@ -92,7 +92,7 @@ extern "win64" fn callee_12(a0: u64, a1: u64, a2: f32, a3: u64) -> u64 {
     0x5EED
 }
 
-// 34 type(s): crates/sunset-hle/src/modules/audio.rs:1416, crates/sunset-hle/src/modules/files.rs:772, crates/sunset-hle/src/modules/files.rs:783, crates/sunset-hle/src/modules/files.rs:790, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:50, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:51 ...
+// 35 type(s): crates/sunset-hle/src/modules/audio.rs:1499, crates/sunset-hle/src/modules/files.rs:784, crates/sunset-hle/src/modules/files.rs:795, crates/sunset-hle/src/modules/files.rs:802, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:50, crates/sunset-hle/src/modules/gameinput/vehicle_notch.rs:51 ...
 extern "win64" fn callee_13(a0: u64, a1: u64, a2: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
@@ -100,7 +100,7 @@ extern "win64" fn callee_13(a0: u64, a1: u64, a2: u64) -> u64 {
     0x5EED
 }
 
-// 9 type(s): crates/sunset-hle/src/mapmouse.rs:664, crates/sunset-hle/src/modules/gameinput/ps5_rumble.rs:31, crates/sunset-hle/src/modules/xasync.rs:41, crates/sunset-hle/src/prompts/hook.rs:77, crates/sunset-gpu/src/list/wait_tests.rs:93, crates/sunset-game/src/prompts/hook.rs:77 ...
+// 9 type(s): crates/sunset-hle/src/mapmouse.rs:664, crates/sunset-hle/src/modules/gameinput/ps5_rumble.rs:31, crates/sunset-hle/src/modules/xasync.rs:41, crates/sunset-hle/src/prompts/hook.rs:77, crates/sunset-gpu/src/list/wait_tests.rs:93, crates/sunset-game/src/prompts/hook.rs:85 ...
 extern "win64" fn callee_14(a0: u64, a1: u64, a2: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
@@ -134,7 +134,7 @@ extern "win64" fn callee_17(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) -> u64 
     0x5EED
 }
 
-// 2 type(s): crates/sunset-gpu/src/list/wait_tests.rs:187, crates/sunset-gpu/src/list/wait_tests.rs:265
+// 3 type(s): crates/sunset-gpu/src/list/wait_tests.rs:187, crates/sunset-gpu/src/list/wait_tests.rs:265, crates/sunset-game/src/prompts/hook.rs:725
 extern "win64" fn callee_18(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
@@ -143,7 +143,7 @@ extern "win64" fn callee_18(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64) {
     assert_eq!(a4, 0x1000_0000_0000_0005);
 }
 
-// 3 type(s): crates/sunset-hle/src/modules/audio.rs:1418, crates/sunset-hle/src/modules/media.rs:189, apps/sunset/src/heap_events.rs:1153
+// 3 type(s): crates/sunset-hle/src/modules/audio.rs:1501, crates/sunset-hle/src/modules/media.rs:189, apps/sunset/src/heap_events.rs:1153
 extern "win64" fn callee_19(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);
@@ -154,7 +154,7 @@ extern "win64" fn callee_19(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64
     0x5EED
 }
 
-// 2 type(s): crates/sunset-hle/src/modules/gameinput.rs:850, crates/sunset-gpu/src/list/wait_tests.rs:131
+// 2 type(s): crates/sunset-hle/src/modules/gameinput.rs:955, crates/sunset-gpu/src/list/wait_tests.rs:131
 extern "win64" fn callee_20(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64) {
     assert_eq!(a0, 0x1000_0000_0000_0001);
     assert_eq!(a1, 0x1000_0000_0000_0002);

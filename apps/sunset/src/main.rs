@@ -29,6 +29,7 @@ mod header;
 mod heap_events;
 mod hooks;
 mod sunset_weather; // Sunset (tools/sunset/hooks.py)
+mod sunset_skip_intro; // Sunset (tools/sunset/hooks.py)
 mod host_name;
 mod hud_virtual;
 mod inspect;

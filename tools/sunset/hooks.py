@@ -6,6 +6,57 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = [
+    # Progressive throttle from keys (driving) and the left mouse button (pilot's seat): sunset_throttle.rs.
+    ("crates/sunset-hle/src/modules/gameinput.rs",
+     "pub mod mouse;\n",
+     "pub mod mouse;\nmod sunset_throttle; // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-hle/src/modules/gameinput/mouse.rs",
+     "            *right_trigger = on(cfg.right_trigger_vk).max(on_any(&cfg.move_up));\n",
+     "            *right_trigger = super::sunset_throttle::gas(on(cfg.right_trigger_vk).max(on_any(&cfg.move_up))); // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-hle/src/modules/gameinput/mouse.rs",
+     "        trigger_for_seat(keys, mb, cfg.right_trigger_vk, MB_LEFT, 0x01, flying, &cfg.flight);\n",
+     "        trigger_for_seat(keys, mb, cfg.right_trigger_vk, MB_LEFT, 0x01, flying, &cfg.flight);\n    if seat == crate::vehicle::Seat::AircraftPilot {\n        right_trigger = super::sunset_throttle::gas(right_trigger); // Sunset (tools/sunset/hooks.py)\n    }\n"),
+    # The menu's start options (display mode, budgets, controls...) read the title's id from its manifest,
+    # whose name keeps its case on Linux (`MicrosoftGame.Config`): looked up without it, as run.rs does.
+    ("apps/sunset/src/run.rs",
+     '    let manifest = std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();\n',
+     '    #[cfg(sunset_linux)] // Sunset (tools/sunset/hooks.py)\n    let manifest = std::fs::read_to_string(::sunset_linux::sunset_linux_host::resolve_path(&title_dir.join("MicrosoftGame.config"))).unwrap_or_default();\n    #[cfg(not(sunset_linux))]\n    let manifest = std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();\n'),
+    ("apps/sunset/src/run.rs",
+     "    let with_dlls = sunset_hle::modules::bink::SkipMovies { inner: &with_dlls };\n",
+     "    crate::sunset_skip_intro::from_settings(&sunset_hle::runtime::title().settings_file()); // Sunset (tools/sunset/hooks.py)\n    let with_dlls = sunset_hle::modules::bink::SkipMovies { inner: &with_dlls };\n"),
+    # The seat the controls read, said at INFO (players' logs show whether a plane is read as one).
+    ("crates/sunset-hle/src/vehicle.rs",
+     'tracing::debug!(?seat, "vehicle controls: seat changed");',
+     'tracing::info!(?seat, "vehicle controls: seat changed"); // Sunset (tools/sunset/hooks.py)'),
+    # Each title frame also feeds the frame-rate line's 1% low (overlay/sunset_fps.rs).
+    ("crates/sunset-gpu/src/host.rs",
+     "        crate::overlay::stats::frame();\n",
+     "        crate::overlay::stats::frame();\n        crate::overlay::sunset_fps::frame(); // Sunset (tools/sunset/hooks.py)\n"),
+    # Sunset's own setting targets (Ray Reconstruction, Darner's rows) in upstream's env_values: their names.
+    ("crates/sunset-hle/src/settings.rs",
+     '        Target::Language => format!("auto, system, {}", names()),\n    }\n',
+     '        Target::Language => format!("auto, system, {}", names()),\n        #[allow(unreachable_patterns)]\n        _ => names(), // Sunset (tools/sunset/hooks.py)\n    }\n'),
+    # Empty heaps of ours kept per kind before one goes back to the driver (sunset_spares.rs heap_spares).
+    ("crates/sunset-gpu/src/heaps.rs",
+     "        if pool.heaps[heap].as_ref().is_some_and(Heap::empty) && other_empty() {\n",
+     "        if pool.heaps[heap].as_ref().is_some_and(Heap::empty) && other_empty()\n            && pool.heaps.iter().filter(|h| h.as_ref().is_some_and(Heap::empty)).count() > crate::sunset_spares::heap_spares(kind) // Sunset (tools/sunset/hooks.py)\n        {\n"),
+    # Upstream's own name, turned into "SunsetCity" by the rename, shown to players: Sunset's.
+    ("crates/sunset-gpu/src/host.rs",
+     '"SunsetCity (github.com/sunsetcity/sunset): sunset build {}"',
+     '"Sunset (github.com/eKyNo-X/sunset): sunset build {}" /* Sunset (tools/sunset/hooks.py) */'),
+    ("crates/sunset-gpu/src/host.rs",
+     'format!(" | SunsetCity {} {fps:.0} fps',
+     'format!(" | Sunset {} {fps:.0} fps'),
+    ("crates/sunset-hle/src/settings/share.rs",
+     '"; SunsetCity settings export (F10 menu).',
+     '"; Sunset settings export (F10 menu).'),
+    # The package's dlss/ folder holds NVIDIA's Linux libraries: no "No NVIDIA DLSS files" at the start.
+    ("apps/sunset/src/play.rs",
+     "fn has_dlss(dir: &Path) -> bool {\n",
+     "fn has_dlss(dir: &Path) -> bool {\n    #[cfg(sunset_linux)] // Sunset: NVIDIA's Linux libraries (tools/sunset/hooks.py)\n    if std::fs::read_dir(dir).is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with(\"libnvidia-ngx-dlss.so\"))) {\n        return true;\n    }\n"),
+    ("apps/sunset/src/play.rs",
+     'chain([bin(here.join("nvidia-sdk")), here.to_path_buf()])',
+     'chain([bin(here.join("nvidia-sdk")), here.to_path_buf(), here.join("dlss")]) /* Sunset: the package\'s dlss/ (tools/sunset/hooks.py) */'),
     # zlib chunks through libdeflate first, zlib-rs for what it refuses (Darner a2f351d8, sunset_inflate.rs).
     ("crates/sunset-hle/src/modules/dstorage.rs",
      "fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {\n",
@@ -347,6 +398,10 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
     ("crates/sunset-gpu/src/texheap.rs",
      "    if target {\n        return None;\n    }\n",
      "    if target && !cfg!(sunset_linux) {\n        return None; // Sunset: targets too on Linux (tools/sunset/hooks.py)\n    }\n"),
+    # F1's "Skip intro movies" applied at the next start (sunset_skip_intro.rs).
+    ("apps/sunset/src/main.rs",
+     "mod sunset_weather; // Sunset (tools/sunset/hooks.py)\n",
+     "mod sunset_weather; // Sunset (tools/sunset/hooks.py)\nmod sunset_skip_intro; // Sunset (tools/sunset/hooks.py)\n"),
 ]
 bad = 0
 for path, old, new in HOOKS:

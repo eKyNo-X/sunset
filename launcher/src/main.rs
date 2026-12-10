@@ -28,6 +28,24 @@ const RED: Color32 = Color32::from_rgb(0xf4, 0x47, 0x47);
 
 /// The sizes the game's resolution option offers (`sunset_game` settings).
 const GAME_SIZES: &[&str] = &["3840x2160", "5120x1440", "3440x1440", "2560x1440", "1920x1080", "1664x936", "1280x720"];
+/// The game's language on Linux (its text and speech follow the locale it is started with): the
+/// system's, or one asked for, as `LANG` / `LC_ALL` / `LANGUAGE` of the game's process.
+const GAME_LANGS: &[(&str, &str, &str)] = &[
+    ("system", "", ""), ("en", "English", "en_US.UTF-8"), ("fr", "Français", "fr_FR.UTF-8"), ("de", "Deutsch", "de_DE.UTF-8"),
+    ("es", "Español", "es_ES.UTF-8"), ("it", "Italiano", "it_IT.UTF-8"), ("pt", "Português (Brasil)", "pt_BR.UTF-8"),
+    ("pl", "Polski", "pl_PL.UTF-8"), ("ru", "Русский", "ru_RU.UTF-8"), ("ja", "日本語", "ja_JP.UTF-8"), ("ko", "한국어", "ko_KR.UTF-8"),
+    ("zh", "简体中文", "zh_CN.UTF-8"), ("zh-tw", "繁體中文", "zh_TW.UTF-8"),
+];
+
+/// Gives the game's process the language chosen (none: the system's; nothing on Windows, where the
+/// system's language is the game's).
+fn game_lang_env(c: &mut Command, i: usize) {
+    let (code, _, locale) = GAME_LANGS[i.min(GAME_LANGS.len() - 1)];
+    if cfg!(not(windows)) && !locale.is_empty() {
+        c.env("LANG", locale).env("LC_ALL", locale).env("LANGUAGE", code.replace('-', "_"));
+    }
+}
+
 const RESOLUTIONS: &[(&str, &str)] = &[("default", "res_default"), ("2560x1440", "1440p"), ("1920x1080", "1080p"), ("3840x2160", "4K")];
 const UPSCALERS: &[(&str, &str)] = &[("dlss", "DLSS"), ("fsr", "FSR"), ("off", "none")];
 const MODES: &[(&str, &str)] = &[("quality", "quality"), ("balanced", "balanced"), ("performance", "performance"), ("ultra performance", "ultra_perf"), ("native", "native")];
@@ -39,6 +57,12 @@ const FRAME_RATES: &[(&str, &str)] = &[("unlocked", "unlocked"), ("60", "60"), (
 /// The picture's shape when the launcher runs on its own (players have one screen: auto follows it).
 const ASPECTS: &[(&str, &str)] = &[("auto", "aspect_auto"), ("16:9", "16:9"), ("16:10", "16:10"), ("21:9", "21:9"), ("32:9", "32:9")];
 const CONTROLS: &[(&str, &str)] = &[("mnk", "mnk"), ("pad", "pad"), ("auto", "Auto")];
+
+/// The card's video memory in MB (NVIDIA's count), where `nvidia-smi` answers.
+fn card_mb() -> Option<u64> {
+    let o = os::command("nvidia-smi").args(["--query-gpu=memory.total", "--format=csv,noheader,nounits"]).output().ok()?;
+    String::from_utf8_lossy(&o.stdout).lines().next()?.trim().parse().ok()
+}
 
 /// The frame generation counts this card can take, by its name (RTX 50: up to 6x).
 fn frame_gens() -> &'static [(&'static str, &'static str)] {
@@ -349,7 +373,7 @@ struct App {
     fit_h: f32, aspect_own: usize, resolution: usize,
     #[cfg(feature = "bench")]
     second_screen: bool,
-    upscaler: usize, mode: usize, preset: usize, frame_rate: usize, frame_gen: usize, frame_gens: &'static [(&'static str, &'static str)], rt: bool, controls: usize, kb_drive: bool, azerty: bool,
+    upscaler: usize, mode: usize, preset: usize, frame_rate: usize, frame_gen: usize, frame_gens: &'static [(&'static str, &'static str)], rt: bool, low_mem: bool, game_lang: usize, controls: usize, kb_drive: bool, azerty: bool,
     saves: Vec<SaveSet>, save: usize,
     status: String, logo: Option<egui::TextureHandle>,
     /// The size in pixels of the screen the launcher is on ("default" resolution: the game's on that one).
@@ -422,6 +446,9 @@ impl App {
             frame_gen: pick(frame_gens(), ini_get(&ini, "frame_generation"), 0),
             frame_gens: frame_gens(),
             rt: ini_get(&flat, "SUNSET_RT").map_or(true, |v| v != "off"),
+            // the Series S profile (less video memory): what was chosen, else on for cards of 8 GB or less
+            game_lang: config("game_lang").and_then(|v| GAME_LANGS.iter().position(|l| l.0 == v)).unwrap_or(0),
+            low_mem: ini_get(&flat, "SUNSET_CONSOLE").map_or_else(|| card_mb().is_some_and(|mb| mb <= 8192), |v| v == "series-s"),
             controls: pick(CONTROLS, ini_get(&menu, "controls"), 0),
             kb_drive: true,
             azerty: desktop_azerty(),
@@ -457,6 +484,7 @@ impl App {
         std::fs::create_dir_all(sunset.parent().unwrap())?;
         flat_set(&sunset, "SUNSET_ASPECT", self.aspect())?;
         flat_set(&sunset, "SUNSET_RT", rt)?;
+        flat_set(&sunset, "SUNSET_CONSOLE", if self.low_mem { "series-s" } else { "series-x" })?;
         #[cfg(feature = "bench")]
         if bench() { bench::write_older(self.aspect(), rt)?; }
         Ok(())
@@ -472,6 +500,7 @@ impl App {
         let home = own_home();
         for d in ["data", "local", "cache", "tmp", "vkd3d-cache", "nvidia-cache", "logs"] { let _ = std::fs::create_dir_all(home.join(d)); }
         let mut c = Command::new(bin);
+        game_lang_env(&mut c, self.game_lang);
         if let Some(splash) = splash_picture() { c.env("SUNSET_PRELOAD_SPLASH", splash); }
         c.arg("play").arg(&self.game);
         // "Default" resolution: the screen the launcher is on, where the game's size is one the game offers.
@@ -679,6 +708,16 @@ impl eframe::App for App {
                     if was != self.aspect_own { set_config("aspect", ASPECTS[self.aspect_own].0); }
                 }
                 choice(ui, i18n::t("resolution"), RESOLUTIONS, &mut self.resolution);
+                if cfg!(not(windows)) {
+                    ui.label(RichText::new(i18n::t("game_lang")).color(SOFT));
+                    let was = self.game_lang;
+                    let name = |i: usize| if i == 0 { i18n::t("game_lang_system").to_owned() } else { GAME_LANGS[i].1.to_owned() };
+                    egui::ComboBox::from_id_salt("game_lang").selected_text(name(self.game_lang)).width(200.0).show_ui(ui, |ui| {
+                        for i in 0..GAME_LANGS.len() { ui.selectable_value(&mut self.game_lang, i, name(i)); }
+                    });
+                    if was != self.game_lang { set_config("game_lang", GAME_LANGS[self.game_lang].0); }
+                    ui.end_row();
+                }
             });
             group(ui, i18n::t("picture"), |ui| {
                 choice(ui, i18n::t("upscaler"), UPSCALERS, &mut self.upscaler);
@@ -688,6 +727,9 @@ impl eframe::App for App {
                 choice(ui, i18n::t("frame_gen"), self.frame_gens, &mut self.frame_gen);
                 ui.label(RichText::new(i18n::t("rt")).color(SOFT));
                 ui.checkbox(&mut self.rt, i18n::t("hardware"));
+                ui.end_row();
+                ui.label(RichText::new(i18n::t("vram")).color(SOFT));
+                ui.checkbox(&mut self.low_mem, i18n::t("vram_low"));
                 ui.end_row();
             });
             group(ui, i18n::t("controls"), |ui| {

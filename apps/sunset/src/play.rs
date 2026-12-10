@@ -661,6 +661,10 @@ fn nvidia_home() -> Result<PathBuf> {
 const DLSS_FILES: [&str; 2] = ["nvngx_dlss.dll", "nvngx_dlssg.dll"];
 
 fn has_dlss(dir: &Path) -> bool {
+    #[cfg(sunset_linux)] // Sunset: NVIDIA's Linux libraries (tools/sunset/hooks.py)
+    if std::fs::read_dir(dir).is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("libnvidia-ngx-dlss.so"))) {
+        return true;
+    }
     DLSS_FILES.iter().all(|f| dir.join(f).is_file())
 }
 
@@ -668,7 +672,7 @@ fn has_dlss(dir: &Path) -> bool {
 /// this program (a folder `nvidia-sdk`, or the files themselves).
 fn dlss_dir(here: &Path) -> Option<PathBuf> {
     let bin = |sdk: PathBuf| sdk.join("Streamline").join("bin").join("x64");
-    nvidia_home().ok().map(bin).into_iter().chain([bin(here.join("nvidia-sdk")), here.to_path_buf()]).find(|d| has_dlss(d))
+    nvidia_home().ok().map(bin).into_iter().chain([bin(here.join("nvidia-sdk")), here.to_path_buf(), here.join("dlss")]) /* Sunset: the package's dlss/ (tools/sunset/hooks.py) */.find(|d| has_dlss(d))
 }
 
 /// Runs the fetcher: NVIDIA's files from NVIDIA's GitHub into `to`.
