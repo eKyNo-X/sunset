@@ -40,9 +40,10 @@ const LOCAL_PLAYER: usize = 0x0ab5_6e38;
 const UI_HUD_MGR: usize = 0x0999_abd8;
 const HUD_STD_STATE_VFN: usize = 0x04df_8430;
 
-const HUD_QUICK_SELECT: u32 = 0x2c79_0e9c; // joaat("hud_quick_select"): weapon / equipment / radio wheel
-const HUD_PAUSE_MENU: u32 = 0x01c4_6ad2; // joaat("pause_menu")
-const HUD_SHOP_MENU: u32 = 0x4ce0_2008; // joaat("shop_menu")
+/// The weapon / equipment / radio wheel.
+const HUD_QUICK_SELECT: u32 = crate::namehash::joaat("hud_quick_select");
+const HUD_PAUSE_MENU: u32 = crate::namehash::joaat("pause_menu");
+const HUD_SHOP_MENU: u32 = crate::namehash::joaat("shop_menu");
 
 /// Radians per mouse count at `sensitivity = 1.0` (Sunset's default).
 const DEFAULT_CAMERA_SENS: f32 = 0.0015;
@@ -401,9 +402,9 @@ fn record_diag(now: u64, dt_us: u64, raw_dx: i32, blend_hit: bool) {
         let min_ms = if d.dt_min_us == u64::MAX { 0.0 } else { d.dt_min_us as f64 / 1000.0 };
         let max_ms = d.dt_max_us as f64 / 1000.0;
         let pkts = RAW_PKTS.swap(0, Ordering::Relaxed);
-        #[cfg(windows)]
+        #[cfg(any(windows, sunset_linux))]
         let look_tid = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, sunset_linux)))]
         let look_tid = 0u32;
         tracing::info!(
             look_tid,
@@ -481,6 +482,10 @@ unsafe extern "win64" fn look_returned(_rax: u64, slot: *mut u64) {
     }
     if cached_radial_wheel_active() || mouse::right_stick_mouse_active() {
         clear_motion();
+        // Keep `LAST_LOOK_US` fresh while the title is actively calling `look_pull`
+        // so releasing Alt / drag / radial wheel hands back directly to `camera_live()`
+        // without a 1-poll fallback into `smooth_mouse_stick`.
+        LAST_LOOK_US.store(now_us(), Ordering::Relaxed);
         return;
     }
     let base = BASE.load(Ordering::Relaxed);
@@ -653,6 +658,14 @@ pub unsafe fn install(base: usize) {
 mod tests {
     use super::{MotionSmoother, SmoothMode, parse_direct_camera, same_tick_blend};
 
+    /// The HUD names hash to the values the title's HUD manager keys by.
+    #[test]
+    fn hud_names_hash_to_the_titles_keys() {
+        assert_eq!(super::HUD_QUICK_SELECT, 0x2c79_0e9c);
+        assert_eq!(super::HUD_PAUSE_MENU, 0x01c4_6ad2);
+        assert_eq!(super::HUD_SHOP_MENU, 0x4ce0_2008);
+    }
+
     #[test]
     fn direct_camera_defaults_on_with_stick_opt_out() {
         assert!(parse_direct_camera(None));
@@ -705,5 +718,19 @@ mod tests {
         assert!(!same_tick_blend(0x1000, 0x1000, 5000, 5000, 500));
         assert!(!same_tick_blend(0x2000, 0x1000, 5025, 5000, 12_000));
         assert!(!same_tick_blend(0x2000, 0x1000, 5000, 5000, 60_000));
+    }
+
+    #[test]
+    fn camera_live_is_true_immediately_after_fresh_last_look() {
+        let prev_base = super::BASE.swap(0x1000, std::sync::atomic::Ordering::SeqCst);
+        let prev_last = super::LAST_LOOK_US.swap(super::now_us(), std::sync::atomic::Ordering::SeqCst);
+        let prev_wheel = super::RADIAL_WHEEL_CACHED.swap(false, std::sync::atomic::Ordering::SeqCst);
+        let prev_wheel_us = super::RADIAL_WHEEL_CACHED_US.swap(super::now_us(), std::sync::atomic::Ordering::SeqCst);
+        let live = super::camera_live();
+        super::BASE.store(prev_base, std::sync::atomic::Ordering::SeqCst);
+        super::LAST_LOOK_US.store(prev_last, std::sync::atomic::Ordering::SeqCst);
+        super::RADIAL_WHEEL_CACHED.store(prev_wheel, std::sync::atomic::Ordering::SeqCst);
+        super::RADIAL_WHEEL_CACHED_US.store(prev_wheel_us, std::sync::atomic::Ordering::SeqCst);
+        assert!(live);
     }
 }

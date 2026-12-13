@@ -142,7 +142,7 @@ fn read_config() -> Option<Config> {
         copies: var("SUNSET_RECORD_COPIES", 64u32),
         consts: var("SUNSET_RECORD_CONSTANTS", 512u32),
         ring: mb("SUNSET_RECORD_RING_MB", 2048),
-        flash: std::env::var_os("SUNSET_RECORD_FLASH").is_some_and(|v| v == "1"),
+        flash: std::env::var_os("SUNSET_RECORD_FLASH").is_some_and(|v| v.to_str().is_some_and(|s| s.trim() == "1")),
         crop,
         depth: var("SUNSET_RECORD_DEPTH", 1u32) != 0,
         pool: mb("SUNSET_RECORD_POOL_MB", 1024),
@@ -1225,7 +1225,7 @@ fn trigger(frame: u64, why: String, named: u64) {
 fn base() -> PathBuf {
     crate::capture::folder()
         .cloned()
-        .or_else(|| std::env::var_os("SUNSET_DATA_DIR").map(PathBuf::from))
+        .or_else(|| sunset_core::config::env_path("SUNSET_DATA_DIR"))
         .unwrap_or_else(|| PathBuf::from("."))
 }
 

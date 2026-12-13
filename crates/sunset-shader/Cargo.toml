@@ -13,6 +13,8 @@ zlib-rs.workspace = true
 # Keys of the rules for single programs (`emit::by_hash`).
 blake3.workspace = true
 sunset-tracy.workspace = true
+# The switch words (`sunset_core::switch`) and Wine detection (`sunset_core::wine`).
+sunset-core.workspace = true
 windows-sys = { workspace = true, features = ["Win32_System_LibraryLoader"] }
 windows = { workspace = true, optional = true, features = [
     "Win32_Foundation",

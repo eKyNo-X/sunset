@@ -56,6 +56,7 @@ mod registry;
 mod resource;
 mod security;
 mod strings;
+mod sunset_more;
 mod system;
 mod time;
 mod ucrt;

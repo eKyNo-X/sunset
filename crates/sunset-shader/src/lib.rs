@@ -17,6 +17,20 @@ pub(crate) use std::os::windows as os_windows;
 #[allow(unused_imports)]
 pub(crate) use sunset_linux_os::windows as os_windows;
 
+/// `eprintln!` for this crate without the standard one's panic when the
+/// write fails (a closed pipe, a full disk): this crate runs in the
+/// title's process, where that panic ends the game. As `sunset_core::out`,
+/// which this crate does not depend on. Defined before the modules.
+/// (Tests keep the standard one, whose lines the test harness captures.)
+#[cfg(not(test))]
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    ($($line:tt)*) => {{
+        use ::std::io::Write as _;
+        let _ = ::std::writeln!(::std::io::stderr().lock(), $($line)*);
+    }};
+}
+
 pub mod bvh;
 pub mod dxbc;
 pub mod dxil;
@@ -83,6 +97,7 @@ pub fn sources() -> &'static [&'static str] {
         include_str!("dxil.rs"),
         include_str!("emit/bitcode.rs"),
         include_str!("emit/bitcode/opt.rs"),
+        include_str!("emit/bitcode/opt/guarded_facts.rs"),
         include_str!("emit/by_hash.rs"),
         include_str!("emit/container.rs"),
         include_str!("emit/halves.rs"),
@@ -125,13 +140,16 @@ pub fn scoped_sources() -> &'static [&'static str] {
 
 /// Crate source files outside shader translation (`emit::translate` /
 /// `emit::translate_quad_masked`): offline tests, host D3D12 test runner,
-/// DXIL validator wrapper, the synthetic geometry shader `rect_list_gs`, and
+/// DXIL validator wrapper, the synthetic geometry shader `rect_list_gs`, the
+/// translations of `emit/partial_wave_tests.rs`, and
 /// `ir.rs`'s tests (`ir/tests.rs`, compiled by tests only).
 pub fn aux_sources() -> &'static [&'static str] {
     &[
         include_str!("emit/buffer_tests.rs"),
         include_str!("emit/host.rs"),
+        include_str!("emit/partial_wave_tests.rs"),
         include_str!("emit/rect.rs"),
+        include_str!("emit/tail_tests.rs"),
         include_str!("emit/validator.rs"),
         include_str!("ir/tests.rs"),
     ]
@@ -140,10 +158,18 @@ pub fn aux_sources() -> &'static [&'static str] {
 /// The switches the translation of a shader reads (`SUNSET_...`): part of
 /// what a kept translation was made with.
 pub const SWITCHES: &[&str] = &[
+    "SUNSET_BVH_FENCES",
     "SUNSET_CB_ROWS",
     "SUNSET_CODE_TABLE_SRV",
+    "SUNSET_COHERENT_VIEWS",
+    "SUNSET_DEFER_DISCARDS",
+    "SUNSET_HEAP_FIRST_LANE",
+    "SUNSET_HOST_WAVE",
+    "SUNSET_JOIN_EDGES",
+    "SUNSET_LOOP_EXIT",
     "SUNSET_LOOP_REPORT",
     "SUNSET_MESH_EDGE_FLAGS",
+    "SUNSET_PS_KEEP_WATERFALL",
     "SUNSET_SHADER_LOOP_LIMIT",
     "SUNSET_SHADER_OPT",
 ];

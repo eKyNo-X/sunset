@@ -566,6 +566,7 @@ dependencies = [
  "thiserror",
  "tracing",
  "tracing-subscriber",
+ "windows-sys",
 ]
 
 [[package]]
@@ -748,6 +749,7 @@ name = "sunset-shader"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "sunset-core",
  "sunset-linux",
  "sunset-linux-os",
  "sunset-tracy",

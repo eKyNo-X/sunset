@@ -39,7 +39,7 @@ cbuffer Params : register(b0) {
     float exposure_mul;
     float paper_white_nits;
     uint flags;
-    uint sunset_pad; // a float2 starts on an 8-byte boundary inside a 16-byte row
+    float bar_u_scale;
     // Sunset: where the plane's [0, 1] sits on the viewport (the legacy band drawn full width)
     float2 uv_scale;
     float2 uv_offset;
@@ -66,14 +66,37 @@ float3 linear_to_pq(float3 nits) {
     return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), 78.84375);
 }
 float4 texel(Corner c) : SV_Target {
+    // Sunset: uv_scale / uv_offset map the 16:9 interface band onto the whole
+    // picture (`flags & 4`); identity otherwise.
     float2 uv = c.uv * uv_scale + uv_offset;
-    float4 col = plane.Sample(stretch, uv);
-    // flags & 4 (Sunset): beside the 16:9 interface band, the band's dark edge goes on as black
-    // (a full-screen mask such as the binoculars' darkens the whole picture); anything else there
-    // is left out, so pictures and the HUD are not stretched.
-    if ((flags & 4u) != 0u && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0)) {
-        float l = dot(col.rgb, float3(0.2126, 0.7152, 0.0722));
-        col = float4(0.0, 0.0, 0.0, col.a * (1.0 - smoothstep(0.03, 0.12, l)));
+    // bar_u_scale != 0: a 16:9 interface plane over a native output of
+    // another aspect, drawn over the whole width. The plane's 16:9 area is
+    // the middle: on a taller output (16:10) its sides are cropped; on a
+    // wider one (21:9, 32:9), past it only the rows that are opaque black at
+    // both of the plane's edges (a cinematic's bars) go on, so the bars span
+    // the output (issue #1266). A row black at one edge only is left out, so
+    // a dark texel at one edge cannot paint a line across that side.
+    if (bar_u_scale != 0.0) {
+        uv.x = (uv.x - 0.5) * bar_u_scale + 0.5;
+    }
+    float4 col = plane.Sample(stretch, saturate(uv));
+    if ((flags & 4u) != 0u) {
+        // flags & 4 (Sunset): beside the 16:9 interface band, the band's dark edge goes on as black
+        // (a full-screen mask such as the binoculars' darkens the whole picture); anything else there
+        // is left out, so pictures and the HUD are not stretched.
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+            float l = dot(col.rgb, float3(0.2126, 0.7152, 0.0722));
+            col = float4(0.0, 0.0, 0.0, col.a * (1.0 - smoothstep(0.03, 0.12, l)));
+        }
+    } else if (uv.x < 0.0 || uv.x > 1.0) {
+        float4 l = plane.SampleLevel(stretch, float2(0.0, uv.y), 0);
+        float4 r = plane.SampleLevel(stretch, float2(1.0, uv.y), 0);
+        float a = min(l.a, r.a);
+        float m = max(max(l.r, max(l.g, l.b)), max(r.r, max(r.g, r.b)));
+        if (a < 0.90 || m > 0.03) {
+            discard;
+        }
+        col = float4(0.0, 0.0, 0.0, a);
     }
     // flags & 2: SDR UI plane over HDR10 PQ back buffer
     if ((flags & 2u) != 0u) {
@@ -342,13 +365,82 @@ fn aspect_viewport_for(buf: [u32; 2], win: [u32; 2]) -> Option<D3D12_VIEWPORT> {
     })
 }
 
-pub(crate) fn aspect_viewport(buf: [u32; 2]) -> Option<D3D12_VIEWPORT> {
+fn stretch() -> bool {
     static STRETCH: OnceLock<bool> = OnceLock::new();
-    if *STRETCH.get_or_init(|| std::env::var("SUNSET_STRETCH").is_ok_and(|v| v.trim() == "1")) {
+    *STRETCH.get_or_init(|| std::env::var("SUNSET_STRETCH").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// Where a picture of size `buf` shows in a window of client size `client`, as
+/// `[left, top, width, height]` shares of it: all of it, or what the bars of
+/// [`aspect_viewport`] leave.
+pub fn picture_area(client: [u32; 2], buf: (u32, u32)) -> [f32; 4] {
+    picture_area_for(client, buf, stretch())
+}
+
+fn picture_area_for(client: [u32; 2], buf: (u32, u32), stretch: bool) -> [f32; 4] {
+    let (bw, bh) = (buf.0 as f32, buf.1 as f32);
+    match (!stretch).then(|| aspect_viewport_for([buf.0, buf.1], client)).flatten() {
+        Some(v) => [v.TopLeftX / bw, v.TopLeftY / bh, v.Width / bw, v.Height / bh],
+        None => [0.0, 0.0, 1.0, 1.0],
+    }
+}
+
+/// Where the title's interface shows in that window with a native `output`:
+/// the picture and, in it, the centred 16:9 when the title lays its interface
+/// out on a 16:9 `stage`.
+pub fn interface_area(client: [u32; 2], output: (u32, u32), stage: (u32, u32)) -> [f32; 4] {
+    interface_area_for(client, output, stage, stretch())
+}
+
+fn interface_area_for(client: [u32; 2], output: (u32, u32), stage: (u32, u32), stretch: bool) -> [f32; 4] {
+    let mut area = picture_area_for(client, output, stretch);
+    if output.1 == 0 || u64::from(stage.0) * 9 != u64::from(stage.1) * 16 {
+        return area;
+    }
+    // The 16:9 interface's width over the output's: under 1 on ultrawide
+    // (bars beside it), over 1 on 16:10 (bars above and below).
+    let share = output.1 as f32 * 16.0 / 9.0 / output.0 as f32;
+    if share < 1.0 {
+        area[0] += area[2] * (1.0 - share) * 0.5;
+        area[2] *= share;
+    } else if share > 1.0 {
+        area[1] += area[3] * (1.0 - 1.0 / share) * 0.5;
+        area[3] /= share;
+    }
+    area
+}
+
+pub(crate) fn aspect_viewport(buf: [u32; 2]) -> Option<D3D12_VIEWPORT> {
+    if stretch() {
         return None;
     }
     let win = crate::host::shown_client_size()?;
     aspect_viewport_for(buf, win)
+}
+
+/// For a 16:9 interface plane (`plane`, its size) blended over a native
+/// output of `size`: the output's width over the width of its 16:9 area,
+/// the factor the pass's shader maps the plane's u with when it draws over
+/// the whole width. Above 1 (21:9, 32:9) the interface stays in the middle
+/// and only its opaque black rows, a cinematic's bars, go on to the sides
+/// (issue #1266); below 1 (16:10) the plane's sides are cropped, as the
+/// widened viewport this replaces did. 0 (the plane over the whole target)
+/// for a 16:9 output, a plane that is not 16:9, or an empty size.
+fn interface_u_scale(size: [u32; 2], plane: [u64; 2]) -> f32 {
+    if size[0] == 0 || size[1] == 0 || plane[1] == 0 || plane[0] * 9 != plane[1] * 16 {
+        return 0.0;
+    }
+    if u64::from(size[0]) * 9 == u64::from(size[1]) * 16 {
+        return 0.0;
+    }
+    size[0] as f32 / (size[1] as f32 * 16.0 / 9.0)
+}
+
+/// Whether the interface plane is mapped with [`interface_u_scale`]: a
+/// blended (interface) plane, no HUD layout of the user's, and the back
+/// buffer at the native output size sunset chose (`SUNSET_RESOLUTION`).
+fn maps_interface(blend: bool, hud_layout: bool, native: Option<(u32, u32)>, size: [u32; 2]) -> bool {
+    blend && !hud_layout && native == Some((size[0], size[1]))
 }
 
 pub(crate) fn record(
@@ -397,7 +489,7 @@ pub(crate) fn record(
         let mut uv = [1.0f32, 1.0, 0.0, 0.0];
         let mut flags = flags;
         let window_viewport = aspect_viewport(size);
-        let mut vp = window_viewport.unwrap_or(D3D12_VIEWPORT {
+        let vp = window_viewport.unwrap_or(D3D12_VIEWPORT {
             TopLeftX: 0.0,
             TopLeftY: 0.0,
             Width: size[0] as f32,
@@ -405,14 +497,10 @@ pub(crate) fn record(
             MinDepth: 0.0,
             MaxDepth: 1.0,
         });
-        if blend && !crate::hud_layout::active()
-            && sunset_core::NATIVE_OUTPUT.get() == Some(&(size[0], size[1])) {
+        let mut bar_u_scale = 0.0f32;
+        if maps_interface(blend, crate::hud_layout::active(), sunset_core::NATIVE_OUTPUT.get().copied(), size) {
             let source = plane.GetDesc();
-            if source.Height > 0 && source.Width * 9 == u64::from(source.Height) * 16 {
-                let width = vp.Width * (size[1] as f32 * 16.0 / 9.0) / size[0] as f32;
-                vp.TopLeftX += (vp.Width - width) * 0.5;
-                vp.Width = width;
-            }
+            bar_u_scale = interface_u_scale(size, [source.Width, u64::from(source.Height)]);
         } else if blend && window_viewport.is_none() && sunset_core::NATIVE_OUTPUT.get().is_none() {
             // Sunset Linux: Sunset post-merge's `SUNSET_ASPECT` pictures (apps/sunset/src/aspect.rs) set no
             // native output: the title's 16:9 interface keeps its shape there too ([`legacy_band`]).
@@ -424,7 +512,16 @@ pub(crate) fn record(
                 flags |= 4;
             }
         }
-        let constants = [exposure_mul.to_bits(), paper_white.to_bits(), flags, 0, uv[0].to_bits(), uv[1].to_bits(), uv[2].to_bits(), uv[3].to_bits()];
+        let constants = [
+            exposure_mul.to_bits(),
+            paper_white.to_bits(),
+            flags,
+            bar_u_scale.to_bits(),
+            uv[0].to_bits(),
+            uv[1].to_bits(),
+            uv[2].to_bits(),
+            uv[3].to_bits(),
+        ];
         list.SetGraphicsRoot32BitConstants(1, constants.len() as u32, constants.as_ptr().cast(), 0);
         if !blend && window_viewport.is_some() {
             list.ClearRenderTargetView(target, &[0.0, 0.0, 0.0, 1.0], None);
@@ -466,6 +563,67 @@ fn legacy_band((width, height): (u64, u32), picture: [u32; 2]) -> (u32, u32, u32
 mod tests {
     use super::*;
 
+    fn near(a: [f32; 4], b: [f32; 4]) -> bool {
+        a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5)
+    }
+
+    #[test]
+    fn the_interface_area_of_a_native_output() {
+        let centred = (3840, 2160);
+        // 32:9 and 21:9, a 16:9 stage: the middle 2560 of 5120 and of 3440.
+        assert!(near(interface_area_for([5120, 1440], (5120, 1440), centred, false), [0.25, 0.0, 0.5, 1.0]));
+        assert!(near(
+            interface_area_for([3440, 1440], (3440, 1440), centred, false),
+            [440.0 / 3440.0, 0.0, 2560.0 / 3440.0, 1.0]
+        ));
+        // Screen edges: the stage has the output's aspect.
+        assert!(near(interface_area_for([5120, 1440], (5120, 1440), (7680, 2160), false), [0.0, 0.0, 1.0, 1.0]));
+        assert!(near(interface_area_for([3440, 1440], (3440, 1440), (5160, 2160), false), [0.0, 0.0, 1.0, 1.0]));
+        // 16:10: bars above and below.
+        assert!(near(interface_area_for([1920, 1200], (1920, 1200), centred, false), [0.0, 0.05, 1.0, 0.9]));
+        // 16:9 is the whole window.
+        assert!(near(interface_area_for([2560, 1440], (2560, 1440), centred, false), [0.0, 0.0, 1.0, 1.0]));
+        // A 21:9 picture with bars in a 32:9 window.
+        assert!(near(interface_area_for([5120, 1440], (3440, 1440), centred, false), [0.25, 0.0, 0.5, 1.0]));
+    }
+
+    #[test]
+    fn the_picture_area_leaves_out_the_bars() {
+        let buf = (3840, 2160);
+        assert!(near(picture_area_for([5120, 1440], buf, false), [0.25, 0.0, 0.5, 1.0]));
+        assert!(near(picture_area_for([1920, 1200], buf, false), [0.0, 0.05, 1.0, 0.9]));
+        assert!(near(picture_area_for([5120, 1440], buf, true), [0.0, 0.0, 1.0, 1.0]));
+    }
+
+    #[test]
+    fn interface_u_scale_widens_only_past_16_9() {
+        // 32:9 and 21:9 native outputs: the 16:9 plane is the middle part.
+        assert_eq!(interface_u_scale([5120, 1440], [3840, 2160]), 2.0);
+        assert!((interface_u_scale([3440, 1440], [3840, 2160]) - 3440.0 / 2560.0).abs() < 1e-6);
+        // 16:9 outputs keep the plane over the whole target.
+        assert_eq!(interface_u_scale([3840, 2160], [3840, 2160]), 0.0);
+        assert_eq!(interface_u_scale([2560, 1440], [3840, 2160]), 0.0);
+        // A 16:10 output crops the plane's sides, as the widened viewport did.
+        assert!((interface_u_scale([1920, 1200], [3840, 2160]) - 0.9).abs() < 1e-6);
+        assert!((interface_u_scale([2560, 1600], [3840, 2160]) - 0.9).abs() < 1e-6);
+        // A plane that is not 16:9, or an empty size, is left alone.
+        assert_eq!(interface_u_scale([5120, 1440], [5120, 1440]), 0.0);
+        assert_eq!(interface_u_scale([5120, 1440], [0, 0]), 0.0);
+        assert_eq!(interface_u_scale([0, 0], [3840, 2160]), 0.0);
+    }
+
+    #[test]
+    fn maps_interface_only_for_the_blended_plane_at_the_native_output() {
+        let native = Some((5120, 1440));
+        assert!(maps_interface(true, false, native, [5120, 1440]));
+        // the scene plane, a HUD layout of the user's, no native output, or
+        // a back buffer of another size (a resize in flight) is left alone
+        assert!(!maps_interface(false, false, native, [5120, 1440]));
+        assert!(!maps_interface(true, true, native, [5120, 1440]));
+        assert!(!maps_interface(true, false, None, [5120, 1440]));
+        assert!(!maps_interface(true, false, native, [3440, 1440]));
+    }
+
     #[test]
     fn aspect_viewport_matches_16_9_and_letterboxes_16_10_and_21_9() {
         assert!(aspect_viewport_for([3840, 2160], [1920, 1080]).is_none());
@@ -479,6 +637,11 @@ mod tests {
         let uw = aspect_viewport_for([3840, 2160], [3440, 1440]).unwrap();
         assert_eq!(uw.TopLeftY, 0.0);
         assert!((uw.Width - 2857.67).abs() < 1.0);
+    }
+
+    #[test]
+    fn aspect_viewport_fills_a_native_32_10_window() {
+        assert!(aspect_viewport_for([3840, 1200], [3840, 1200]).is_none());
     }
 }
 

@@ -6,13 +6,29 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = [
+    # The key prompts name letters as an AZERTY keyboard prints them (sunset_keys.rs `sunset_printed_letters`).
+    ("apps/sunset/src/run.rs",
+     "            if let Some(b) = build {\n                match unsafe { sunset_game::prompts::hook::install(",
+     "            if let Some(printed) = sunset_hle::modules::gameinput::sunset_printed_letters() { sunset_game::prompts::use_printed_letters(printed); } // Sunset (tools/sunset/hooks.py)\n            if let Some(b) = build {\n                match unsafe { sunset_game::prompts::hook::install("),
+    # Title fence waits on Linux: sunset-linux-rt's WaitOnAddress / WakeByAddressAll (no API-set module on the host;
+    # without them each wait slept larp's 25 ms timeout, frames alternating 39/18 ms, 12/12).
+    ("crates/sunset-gpu/src/fence.rs",
+     '    static API: OnceLock<AddressWait> = OnceLock::new();\n    API.get_or_init(|| {\n',
+     '    static API: OnceLock<AddressWait> = OnceLock::new();\n    API.get_or_init(|| {\n        // Sunset Linux: the host has no API-set module to look these up in (both came back\n        // None, so every title fence wait slept its whole timeout, 25 ms since larp 3e9fdb0d):\n        // sunset-linux-rt\'s own, called directly (12/12). Sunset (tools/sunset/hooks.py)\n        #[cfg(sunset_linux)]\n        return AddressWait {\n            // SAFETY: the same signatures (libc\'s c_void for std\'s), both extern "system".\n            wake: Some(unsafe { std::mem::transmute::<usize, WakeAddress>(sunset_linux::sunset_linux_rt::locks::WakeByAddressAll as usize) }),\n            wait: Some(unsafe { std::mem::transmute::<usize, WaitAddress>(sunset_linux::sunset_linux_rt::locks::WaitOnAddress as usize) }),\n        };\n        #[allow(unreachable_code)]\n'),
+    # The window the swap chain is made for, with the process's other visible windows (sunset_window_diag.rs, Windows).
+    ("crates/sunset-gpu/src/lib.rs",
+     "mod sunset_spares; // Sunset (tools/sunset/hooks.py)\n",
+     "mod sunset_spares; // Sunset (tools/sunset/hooks.py)\n#[cfg(not(sunset_linux))]\nmod sunset_window_diag; // Sunset (tools/sunset/hooks.py)\n"),
+    ("crates/sunset-gpu/src/host.rs",
+     "            None => (window(width, height)?, true),\n        };\n        self.log_video_memory(\"right before the swap chain is made\");\n",
+     "            None => (window(width, height)?, true),\n        };\n        #[cfg(not(sunset_linux))]\n        crate::sunset_window_diag::chosen(hwnd); // Sunset (tools/sunset/hooks.py)\n        self.log_video_memory(\"right before the swap chain is made\");\n"),
     # Progressive throttle from keys (driving) and the left mouse button (pilot's seat): sunset_throttle.rs.
     ("crates/sunset-hle/src/modules/gameinput.rs",
      "pub mod mouse;\n",
      "pub mod mouse;\nmod sunset_throttle; // Sunset (tools/sunset/hooks.py)\n"),
     ("crates/sunset-hle/src/modules/gameinput/mouse.rs",
-     "            *right_trigger = on(cfg.right_trigger_vk).max(on_any(&cfg.move_up));\n",
-     "            *right_trigger = super::sunset_throttle::gas(on(cfg.right_trigger_vk).max(on_any(&cfg.move_up))); // Sunset (tools/sunset/hooks.py)\n"),
+     "            *right_trigger = on(cfg.right_trigger_vk).max(held_f32(keys, mb, &cfg.move_up));\n",
+     "            *right_trigger = super::sunset_throttle::gas(on(cfg.right_trigger_vk).max(held_f32(keys, mb, &cfg.move_up))); // Sunset (tools/sunset/hooks.py)\n"),
     ("crates/sunset-hle/src/modules/gameinput/mouse.rs",
      "        trigger_for_seat(keys, mb, cfg.right_trigger_vk, MB_LEFT, 0x01, flying, &cfg.flight);\n",
      "        trigger_for_seat(keys, mb, cfg.right_trigger_vk, MB_LEFT, 0x01, flying, &cfg.flight);\n    if seat == crate::vehicle::Seat::AircraftPilot {\n        right_trigger = super::sunset_throttle::gas(right_trigger); // Sunset (tools/sunset/hooks.py)\n    }\n"),
@@ -27,7 +43,15 @@ HOOKS = [
     # The seat the controls read, said at INFO (players' logs show whether a plane is read as one).
     ("crates/sunset-hle/src/vehicle.rs",
      'tracing::debug!(?seat, "vehicle controls: seat changed");',
-     'tracing::info!(?seat, "vehicle controls: seat changed"); // Sunset (tools/sunset/hooks.py)'),
+     'tracing::info!(?seat, why = %if seat == Seat::None { sunset_seat_why::why(base) } else { String::new() }, "vehicle controls: seat changed"); // Sunset (tools/sunset/hooks.py)'),
+    # The seat the controls use waits 1.5 s of none before leaving a seat (sunset_seat_why.rs `steady`).
+    ("crates/sunset-hle/src/vehicle.rs",
+     "    let code = seat as u8;\n",
+     "    let seat = sunset_seat_why::steady(seat); // Sunset (tools/sunset/hooks.py)\n    let code = seat as u8;\n"),
+    # Why no seat was found, with that line (sunset_seat_why.rs, a child module: it reads this file's offsets).
+    ("crates/sunset-hle/src/vehicle.rs",
+     "static BASE: AtomicUsize = AtomicUsize::new(0);\n",
+     "static BASE: AtomicUsize = AtomicUsize::new(0);\n#[path = \"sunset_seat_why.rs\"]\nmod sunset_seat_why; // Sunset (tools/sunset/hooks.py)\n"),
     # Each title frame also feeds the frame-rate line's 1% low (overlay/sunset_fps.rs).
     ("crates/sunset-gpu/src/host.rs",
      "        crate::overlay::stats::frame();\n",
@@ -73,8 +97,8 @@ HOOKS = [
      "        _ => crate::sunset_spares::tight(), // Sunset (tools/sunset/hooks.py)\n"),
     # Title textures in heaps that stay (larp release/linux-v1.2.6-rc.2 55628c21, #1181): on by default on Linux (no off-by-default switches).
     ("crates/sunset-gpu/src/texheap.rs",
-     'let asked = title_textures_flag(std::env::var("SUNSET_TITLE_TEXTURES_IN_HEAPS").ok().as_deref());',
-     'let asked = std::env::var("SUNSET_TITLE_TEXTURES_IN_HEAPS").ok().map_or(cfg!(sunset_linux), |v| title_textures_flag(Some(&v))); // Sunset: on by default on Linux (tools/sunset/hooks.py)'),
+     'let asked = sunset_core::switch::on("SUNSET_TITLE_TEXTURES_IN_HEAPS");',
+     'let asked = sunset_core::switch::asked("SUNSET_TITLE_TEXTURES_IN_HEAPS").unwrap_or(cfg!(sunset_linux)); // Sunset: on by default on Linux (tools/sunset/hooks.py)'),
     # dstorage's reader-per-worker test asks Windows for the volume's seek penalty; on Linux, sysfs answers (sunset_seek.rs).
     ("crates/sunset-hle/src/modules/dstorage.rs",
      "fn seek_penalty(file: &std::fs::File) -> Option<bool> {\n",
@@ -318,9 +342,6 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
     ("crates/sunset-hle/src/lib.rs",
      "pub mod zip;\n",
      "pub mod zip;\npub mod sunset_title_dir; // Sunset (tools/sunset/hooks.py)\n"),
-    ("crates/sunset-hle/src/settings/extra.rs",
-     'places.push(root.join("data").join("0000ABCD").join("controls.ini"));',
-     'places.push(root.join("data").join(crate::sunset_title_dir::title_folder(&root.join("data"))).join("controls.ini")); // Sunset (tools/sunset/hooks.py)'),
     ("crates/sunset-hle/src/modules/gameinput/mouse.rs",
      'candidates.push(root.join("data").join("0000ABCD").join("controls.ini"));',
      'candidates.push(root.join("data").join(crate::sunset_title_dir::title_folder(&root.join("data"))).join("controls.ini")); // Sunset (tools/sunset/hooks.py)'),
@@ -351,11 +372,11 @@ const RULE: [u8; 3] = [44, 58, 42];"""),
      "mod copy_stream;\n",
      "mod copy_stream;\nmod sunset_cardwait; // Sunset (tools/sunset/hooks.py)\n"),
     ("crates/sunset-gpu/src/host.rs",
-     "                            let _waiting = crate::submitzones::within(crate::submitzones::Kind::Landings);\n                            WaitForSingleObject(self.event, INFINITE);\n",
-     "                            let _waiting = crate::submitzones::within(crate::submitzones::Kind::Landings);\n                            if sunset_cardwait::mode() == 0 { WaitForSingleObject(self.event, INFINITE); } else { let _ = sunset_cardwait::wait(self.event, \"a synchronous submission\"); } // Sunset (tools/sunset/hooks.py)\n"),
+     "                            match WaitSlice::from_win32(WaitForSingleObject(self.event, 5000)) {\n",
+     "                            match (if sunset_cardwait::mode() != 0 { let _ = sunset_cardwait::wait(self.event, \"a synchronous submission\"); WaitSlice::Signaled } else { WaitSlice::from_win32(WaitForSingleObject(self.event, 5000)) }) { // Sunset (tools/sunset/hooks.py)\n"),
     ("crates/sunset-gpu/src/host.rs",
-     "        let _ = what;\n        // SAFETY: an event of ours.\n        unsafe { WaitForSingleObject(event, INFINITE) };\n",
-     "        // Sunset (tools/sunset/hooks.py): SUNSET_CARD_WAIT bounds the wait\n        if sunset_cardwait::mode() == 0 { unsafe { WaitForSingleObject(event, INFINITE) }; } else if sunset_cardwait::wait(event, what) == sunset_cardwait::Ended::Removed { fail(format_args!(\"host GPU device removed while {what} waited for the card\")); }\n"),
+     "    let _noted = crate::stall::doing(crate::stall::Doing::CardWait, 0);\n",
+     "    let _noted = crate::stall::doing(crate::stall::Doing::CardWait, 0);\n    #[cfg(not(feature = \"diagnostics\"))]\n    {\n        // Sunset (tools/sunset/hooks.py): SUNSET_CARD_WAIT bounds the wait\n        if sunset_cardwait::mode() != 0 {\n            if sunset_cardwait::wait(event, what) == sunset_cardwait::Ended::Removed { fail(format_args!(\"host GPU device removed while {what} waited for the card\")); }\n            return;\n        }\n    }\n"),
     # Stability lot from Gimzzy v4.0.4: the view finish guard, opt-in SUNSET_VIEW_FINISH_GUARD (sunset_view_guard.rs).
     ("apps/sunset/src/heap_events.rs",
      "use std::cell::Cell;\n",

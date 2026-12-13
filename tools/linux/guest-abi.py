@@ -110,9 +110,16 @@ DENY = {
     # Callbacks handed to Win32: vectored handlers, filters, window and dialog procedures.
     "crates/sunset-gpu/src/fullscreen.rs": ["fn backdrop_proc("],
     "crates/sunset-gpu/src/safecopy.rs": ["fn on_fault("],
+    "crates/sunset-gpu/src/pipeline/make.rs": ["fn compiler_crashed("],
+    # WaitOnAddress / WakeByAddressAll as the host's GetProcAddress hands them out (larp's fence
+    # waits): converted, the title fence wait was never woken and slept its whole 25 ms (12/12).
+    "crates/sunset-gpu/src/fence.rs": ["type WakeAddress = unsafe extern", "type WaitAddress = unsafe extern"],
+    # vkd3d-proton's interop interface and the Vulkan loader: host libraries (System V on Linux).
+    "crates/sunset-gpu/src/vkqueue.rs": ["unsafe extern \"system\" fn() -> isize, GetInstanceProcAddr", "release: unsafe extern", "get_vulkan_handles: unsafe extern", "get_vulkan_queue_info: unsafe extern", "unsafe extern \"system\" fn(instance: *mut c_void, name: *const u8)", "type GetQueueFamilyProperties = unsafe extern"],
     "crates/sunset-gpu/src/watch.rs": ["fn on_gap(", "fn on_write("],
     "crates/sunset-gpu/src/wcdemand.rs": ["fn outside("],
     "crates/sunset-hle/src/modules/xmem.rs": ["fn touched("],
+    "crates/sunset-hle/src/memcheck.rs": ["fn on_fault("],
     "crates/sunset-hle/src/modules/kernel.rs": [
         "fn report_unhandled(",
         "fn set_unhandled_exception_filter(filter: extern \"system\" fn",
@@ -405,7 +412,7 @@ CALLHOOK_FILE = "crates/sunset-loader/src/callhook.rs"
 # The same mistake waiting to happen elsewhere in larp main's code, found by the first native start
 # (a crash in the key prompts' hook): functions of the title called by pointer, and routines the
 # title's code is made to call, declared `extern "C"`. Whole files, and single lines by an anchor.
-C_TITLE_FILES = [CALLHOOK_FILE, "crates/sunset-hle/src/mapmouse.rs"]
+C_TITLE_FILES = [CALLHOOK_FILE, "crates/sunset-hle/src/mapmouse.rs", "crates/sunset-hle/src/firstperson.rs"]  # firstperson: larp 3ca241ca, its calls into the title left the loading screen stuck (12/12)
 C_TITLE_LINES = {
     "apps/sunset/src/hooks.rs": ['extern "C" fn() -> usize>(FIRST_PERSON_STATE', 'extern "C" fn first_person_select('],
 }

@@ -52,13 +52,15 @@
     0xd2b169b82f67ec5b, // CS_RayPrePass_Alpha
     0xdd411d22d78b3625, // CS_GenerateRayBins
     0xdf3cf10a274e26ca, // CS_Emit_Static_Cylinder
+    // CS_Emit_Static_Sphere: inactive lanes can retain float bits as the address of the read at 0x4128.
+    0x06cf47dbd76827cd,
     0xe24dff38794241ab, // CS_AmbientMapSkyClassified16
     0xeae3498e6553afa8, // CS_CalcRasterClassificationListCounts
     0xe798cc38df9dabc0, // CS_LightMapPropagate
     0xf8f50ab85e7b10bb, // CS_DrawBatch
-    // - Named by NVIDIA Aftermath upstream (larp issues #1365 and #1072, 07/12/2026: Out-Of-Range
-    //   Address in idle lanes, then Xid 109), not yet in larp main; both keep a 131-dword LDS
+    // - Named by NVIDIA Aftermath (larp issues #1365 and #1072, 07/12/2026: Out-Of-Range
+    //   Address in idle lanes, then Xid 109), now in larp main too; both keep a 131-dword LDS
     //   array. The second sat in the submission that never ended in run user-04 (Xid 109).
     0xcbf9b65f2249ba96, // CS_CullWaterPatchesUsingCalmingInfo
-    0xbad01f53f53248e5, // sibling of CS_CullWaterPatchesUsingCalmingInfo (plane shot, #1072)
+    0xbad01f53f53248e5, // sibling of CS_CullWaterPatchesUsingCalmingInfo (plane shot, #1072; LDS fault, 131 dwords)
 ]

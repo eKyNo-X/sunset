@@ -1056,6 +1056,18 @@ extern "system" fn set_thread_stack_guarantee(size: *mut u32) -> i32 {
     1
 }
 
+/// No system information classes are answered here: larp main's page-file read (pipeline/make.rs)
+/// takes the failure as "no growth counted", as on a system that refuses it.
+#[unsafe(no_mangle)]
+pub extern "system" fn NtQuerySystemInformation(_class: i32, _out: *mut c_void, _len: u32, written: *mut u32) -> i32 {
+    const STATUS_INVALID_INFO_CLASS: i32 = 0xC000_0003_u32 as i32;
+    // SAFETY: the caller's count, if any.
+    if let Some(w) = unsafe { written.as_mut() } {
+        *w = 0;
+    }
+    STATUS_INVALID_INFO_CLASS
+}
+
 /// `THREADINFOCLASS` values answered: `ThreadBasicInformation` (0),
 /// `ThreadTimes` (1), `ThreadQuerySetWin32StartAddress` (9).
 #[unsafe(no_mangle)]

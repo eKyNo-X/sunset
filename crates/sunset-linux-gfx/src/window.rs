@@ -1487,6 +1487,32 @@ pub extern "system" fn GetWindowThreadProcessId(hwnd: HWND, process: *mut u32) -
     w.tid
 }
 
+/// The window under a screen point: ours when the point is inside its place, else none (other
+/// programs' windows are not known here). Larp main's pad-cursor hiding asks it (mouse/pad_cursor.rs).
+#[unsafe(no_mangle)]
+pub extern "system" fn WindowFromPoint(point: POINT) -> HWND {
+    let h = FOREGROUND.load(Ordering::Relaxed);
+    let Some(w) = find(h) else { return std::ptr::null_mut() };
+    let r = w.lock().rect;
+    if point.x >= r.left && point.x < r.right && point.y >= r.top && point.y < r.bottom { h as HWND } else { std::ptr::null_mut() }
+}
+
+/// No child windows here: our windows are top-level.
+#[unsafe(no_mangle)]
+pub extern "system" fn IsChild(_parent: HWND, _child: HWND) -> BOOL {
+    0
+}
+
+/// Whether `point` is inside `rect` (right and bottom edges excluded, as Win32).
+#[unsafe(no_mangle)]
+pub extern "system" fn PtInRect(rect: *const RECT, point: POINT) -> BOOL {
+    // SAFETY: the caller's rectangle.
+    match unsafe { rect.as_ref() } {
+        Some(r) => BOOL::from(point.x >= r.left && point.x < r.right && point.y >= r.top && point.y < r.bottom),
+        None => 0,
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn GetForegroundWindow() -> HWND {
     FOREGROUND.load(Ordering::Relaxed) as HWND

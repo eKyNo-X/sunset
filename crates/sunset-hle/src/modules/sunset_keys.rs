@@ -24,3 +24,21 @@ fn sunset_menu_keys(mut held: u32, keys: &[KeyState]) -> u32 {
     }
     held
 }
+
+/// The letter an AZERTY keyboard prints at the US layout's A to Z places, for the key prompts
+/// (`sunset_game::prompts::use_printed_letters`): the letters are bound by place, so the prompt for the
+/// action on the US Q place said « Q » where the key pressed is marked A (2026-12-10). M stays M (the US M
+/// place prints a comma there, which a key cap does not show). `None` on QWERTY.
+pub fn sunset_printed_letters() -> Option<[u8; 26]> {
+    // Only when the layout is said (the launcher sets it from the desktop's keyboard): a start without it
+    // keeps the US letters on the prompts, as before.
+    let said = std::env::var("SUNSET_KEYBOARD_LAYOUT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("azerty"));
+    if !said || !sunset_azerty() {
+        return None;
+    }
+    let mut printed: [u8; 26] = std::array::from_fn(|i| b'A' + i as u8);
+    for (us, here) in [(b'A', b'Q'), (b'Q', b'A'), (b'W', b'Z'), (b'Z', b'W')] {
+        printed[usize::from(us - b'A')] = here;
+    }
+    Some(printed)
+}

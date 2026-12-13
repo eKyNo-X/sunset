@@ -373,6 +373,8 @@ struct App {
     fit_h: f32, aspect_own: usize, resolution: usize,
     #[cfg(feature = "bench")]
     second_screen: bool,
+    #[cfg(feature = "bench")]
+    main_169: bool,
     upscaler: usize, mode: usize, preset: usize, frame_rate: usize, frame_gen: usize, frame_gens: &'static [(&'static str, &'static str)], rt: bool, low_mem: bool, game_lang: usize, controls: usize, kb_drive: bool, azerty: bool,
     saves: Vec<SaveSet>, save: usize,
     status: String, logo: Option<egui::TextureHandle>,
@@ -437,6 +439,8 @@ impl App {
             fit_h: 0.0,
             #[cfg(feature = "bench")]
             second_screen: false,
+            #[cfg(feature = "bench")]
+            main_169: false,
             aspect_own: config("aspect").and_then(|a| ASPECTS.iter().position(|(v, _)| *v == a)).unwrap_or(0),
             resolution: pick(RESOLUTIONS, ini_get(&ini, "resolution"), 0),
             upscaler: pick(UPSCALERS, ini_get(&ini, "upscaler"), 0),

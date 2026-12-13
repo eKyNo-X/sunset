@@ -45,11 +45,13 @@ const VERSION: &[u8] = b"warm-manifest-v1";
 const IDENTITY: usize = 32;
 const HEADER: usize = MAGIC.len() + IDENTITY;
 const RECORD: usize = 32;
+/// [`load`]'s word for a manifest of another identity.
+const STALE: &str = "another build's, replaced at the next save";
 
 /// Variables of these names change nothing a blob's name follows from:
-/// runtime knobs, logging, stall and crash diagnostics, and this switch
-/// itself.
-const RUNTIME_ONLY: [&str; 20] = [
+/// runtime knobs, scripted input (a path that a test harness gives each
+/// run), logging, stall and crash diagnostics, and this switch itself.
+const RUNTIME_ONLY: [&str; 36] = [
     "SUNSET_PRELOAD",
     "SUNSET_KEEP_GRAPHICS_PIPELINES",
     "SUNSET_KEEP_DRAWN_PIPELINES",
@@ -64,15 +66,70 @@ const RUNTIME_ONLY: [&str; 20] = [
     "SUNSET_CARD_TIMES",
     "SUNSET_TRACY_FINE",
     "SUNSET_TRACY_WAIT",
+    "SUNSET_INPUT_SCRIPT",
     "SUNSET_WARM_MANIFEST",
     "SUNSET_TITLE_TEXTURES_IN_HEAPS",
+    "SUNSET_ANTILAG2",
+    "SUNSET_SWAP_BUFFERS",
+    "SUNSET_EVEN_PACING",
+    "SUNSET_SWEEP_SETTLE",
+    "SUNSET_INLINE_SMALL_COPIES",
+    "SUNSET_UMA_SINGLE_COPY",
+    "SUNSET_FSR_VERSION",
     "SUNSET_STALL_S",
     "SUNSET_STACKS",
     "SUNSET_STACKS_AT_KILL",
     "SUNSET_TITLE_WATCHDOG",
+    // The CPU convolution reverb's bypass (`sunset_hle` `dsp`) and the title's
+    // recording-thread count (`apps/sunset` `subrender`): neither reaches a
+    // pipeline's description, so live A/B of either keeps the manifest.
+    "SUNSET_DSP_REVERB",
+    "SUNSET_SUBRENDER_WORKERS",
+    // The input mapping and button prompts, and the mouse and driving knobs
+    // with them: the play launchers set different values of the first four
+    // (mnk/pad, keys/xbox/playstation) and of the last two between them, and
+    // all of them are read in `sunset_hle`'s input module (`gameinput`) or in
+    // the host's window - none reaches a pipeline's description or a
+    // translation's settings. Leaving them in the identity threw the warm
+    // manifest away every time a run switched between launchers (say
+    // keyboard/mouse to a pad), and the whole description of the drawn
+    // pipelines was then made again: a minute or more of worker time, on
+    // every change of controller.
+    "SUNSET_CONTROLS",
+    "SUNSET_PROMPTS",
+    "SUNSET_MOUSE_CAMERA",
+    "SUNSET_KEYBOARD_DRIVING",
+    "SUNSET_VEHICLE_AUTO_CENTER",
+    // The view-age switch (`texevents`): whether a streamed texture's view
+    // is made ahead and its slot held, or the young ones only counted. It
+    // is read at record time and reaches no pipeline's description, so an
+    // A/B of it keeps the manifest.
+    "SUNSET_VIEW_AGE",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 2] = ["SUNSET_PRELOAD_", "SUNSET_LOG_"];
+/// Nor do these folders and files, which say where sunset keeps or finds
+/// things outside the title's pipelines: its data, the blobs' folder (which
+/// is in the identity as the folder itself), captures, the input script,
+/// controls, and the upscaler, frame generation and pad libraries. Moving
+/// one, or only quoting it differently, changed the hash and kept no
+/// manifest before (the paths themselves are still read by their own code,
+/// with its own rules). Not
+/// `SUNSET_SHADER_REPLACE`, whose replacements a description is made from, nor
+/// `SUNSET_GAME_DIR`, the title itself.
+const PLACES: [&str; 11] = [
+    "SUNSET_DATA_DIR",
+    "SUNSET_CACHE_DIR",
+    "SUNSET_CAPTURE",
+    "SUNSET_INPUT_SCRIPT",
+    "SUNSET_CONTROLS_INI",
+    "SUNSET_DLSS_PATH",
+    "SUNSET_FSR_PATH",
+    "SUNSET_DITTOSR_PATH",
+    "SUNSET_STREAMLINE_DIR",
+    "SUNSET_SDL_PATH",
+    "SUNSET_MFG_UNLOCKER_DLL",
+];
 
 /// `SUNSET_WARM_MANIFEST`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +226,7 @@ pub(crate) fn load() {
     let (entries, found) = match std::fs::read(&path) {
         Ok(bytes) => match decode(&bytes, &identity) {
             Some(entries) => (entries, "this build's"),
-            None => (Entries::new(), "another build's, replaced at the next save"),
+            None => (Entries::new(), STALE),
         },
         Err(e) if e.kind() == io::ErrorKind::NotFound => (Entries::new(), "none"),
         Err(e) => {
@@ -185,6 +242,14 @@ pub(crate) fn load() {
     let ms = began.elapsed().as_millis() as u64;
     if count > 0 {
         tracing::info!(entries = count, ?mode, ms, "pipeline warm manifest: loaded, pipelines with a blob on disk are passed over undescribed");
+    } else if found == STALE {
+        // Every pipeline is then described again (a minute or more): say
+        // so where a release build's log shows it.
+        tracing::info!(
+            ?mode,
+            ms,
+            "pipeline warm manifest: made under another build, driver or another setting a pipeline depends on; not used, written anew"
+        );
     } else {
         tracing::debug!(file = found, ?mode, ms, "pipeline warm manifest: no entries");
     }
@@ -381,7 +446,9 @@ struct Parts {
     driver: Option<u32>,
     blackwell: bool,
     /// What the static samplers' places in a name are this run
-    /// (`super::samplers::identity`): the list's, none, or this run's own.
+    /// (`super::samplers::identity`): the order's places (the title's, and
+    /// under Wine the listed samplers past them), as many as were placed, or
+    /// unordered.
     samplers: &'static [u8],
     /// The loaded D3D12 runtime's modules: path, size and time.
     modules: [Vec<u8>; 2],
@@ -479,6 +546,9 @@ fn translation_settings_for(float_bits: u32) -> [u8; 32] {
     // under another mode must not be reused.
     hash.update(&float_bits.to_le_bytes());
     hash.update(&[u8::from(sunset_shader::emit::host_nvidia())]);
+    if sunset_shader::emit::ps_keep_waterfall_enabled() {
+        hash.update(b"ps_keep_waterfall");
+    }
     hash.update(&sunset_shader::emit::shader_opt().to_le_bytes());
     hash.update(&(sunset_shader::SWITCHES.len() as u64).to_le_bytes());
     for name in sunset_shader::SWITCHES {
@@ -558,6 +628,7 @@ fn affects_blobs(key: &OsStr) -> bool {
     let key = key.to_string_lossy().to_ascii_uppercase();
     (key.starts_with("SUNSET_") || key.starts_with("VKD3D_"))
         && !RUNTIME_ONLY.contains(&key.as_str())
+        && !PLACES.contains(&key.as_str())
         && !RUNTIME_ONLY_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
 }
 
@@ -639,8 +710,10 @@ mod tests {
             ("driver version", |p| p.driver = Some(61665)),
             ("driver unknown", |p| p.driver = None),
             ("blackwell", |p| p.blackwell = true),
-            // The static samplers' places: a refused list, or no order kept.
-            ("samplers refused", |p| p.samplers = b"this run's places"),
+            // The static samplers' places: part of the order, or no order kept.
+            ("samplers in part", |p| {
+                p.samplers = b"title places\x19\0\0\0"
+            }),
             ("samplers unordered", |p| p.samplers = b"unordered"),
             ("d3d12", |p| p.modules[0].push(b'!')),
             ("d3d12core", |p| p.modules[1] = b"D3D12Core.dll: C:/w/D3D12Core.dll".to_vec()),
@@ -665,7 +738,8 @@ mod tests {
             "SUNSET_PRELOAD", "SUNSET_PRELOAD_FLUSH_S", "SUNSET_KEEP_GRAPHICS_PIPELINES", "SUNSET_KEEP_DRAWN_PIPELINES",
             "SUNSET_KEEP_WORLD_LOAD", "SUNSET_QUAD_PREWARM", "SUNSET_QUAD_VARIANT_WAIT", "SUNSET_PIPELINE_BLOBS_MEMORY_MB",
             "SUNSET_PIPELINE_WAIT_MS", "SUNSET_PIPELINE_HOLD_PRIORITY", "SUNSET_WORKER_STACK_MB", "SUNSET_LOG",
-            "SUNSET_LOG_FILE", "SUNSET_CARD_TIMES", "SUNSET_WARM_MANIFEST", "sunset_log", "PATH", "SUNSETX",
+            "SUNSET_LOG_FILE", "SUNSET_CARD_TIMES", "SUNSET_INPUT_SCRIPT", "SUNSET_WARM_MANIFEST", "SUNSET_DSP_REVERB",
+            "SUNSET_SUBRENDER_WORKERS", "sunset_log", "PATH", "SUNSETX",
             "SUNSET_SHADER_REPLACE", "VKD3D_CONFIG", "SUNSET_PRELOADX", "Sunset_Pipeline_Blobs",
         ];
         let env = blob_env(vars.iter().rev().map(|k| (OsString::from(k), OsString::from("v"))));
@@ -674,16 +748,75 @@ mod tests {
     }
 
     #[test]
-    fn changing_tracy_settings_reuses_the_warm_manifest() {
+    fn changing_runtime_knobs_reuses_the_warm_manifest() {
         let base = parts();
         let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
-        for (key, value) in [("SUNSET_TRACY_FINE", "1"), ("SUNSET_TRACY_WAIT", "10")] {
+        for (key, value) in [
+            ("SUNSET_TRACY_FINE", "1"),
+            ("SUNSET_TRACY_WAIT", "10"),
+            ("SUNSET_DSP_REVERB", "0"),
+            ("SUNSET_SUBRENDER_WORKERS", "6"),
+        ] {
             let mut recording = base.clone();
             recording.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
             let entries = decode(&bytes, &recording.identity())
                 .unwrap_or_else(|| panic!("{key} invalidated the manifest"));
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
         }
+    }
+
+    /// The view-age switch is read only where lists are recorded
+    /// (`texevents`), so an A/B of it - every word it takes, in either
+    /// spelling of the name, set or cleared - keeps the warm manifest and
+    /// leaves the identity's bytes as they were.
+    #[test]
+    fn the_view_age_switch_keeps_the_warm_manifest() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        for key in ["SUNSET_VIEW_AGE", "Sunset_View_Age"] {
+            assert!(!affects_blobs(OsStr::new(key)), "{key}");
+            for value in ["0", "1", "off", "on", ""] {
+                let mut switched = base.clone();
+                switched.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
+                assert_eq!(switched.identity(), base.identity(), "{key}={value:?} changed the identity");
+                let entries = decode(&bytes, &switched.identity())
+                    .unwrap_or_else(|| panic!("{key}={value:?} invalidated the manifest"));
+                assert_eq!(entries.get(&name(1)), Some(&name(2)));
+            }
+        }
+    }
+
+    /// The launchers' input mapping and button prompts (and the mouse and
+    /// driving knobs they also set) are read only by `sunset_hle`'s input
+    /// module and the host's window, so switching launcher - keyboard/mouse
+    /// to a pad, keys to xbox prompts - keeps the warm manifest, where it
+    /// used to throw it away and describe every drawn pipeline again.
+    #[test]
+    fn input_mapping_and_prompts_keep_the_warm_manifest() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        for (key, value) in [
+            ("SUNSET_CONTROLS", "mnk"),
+            ("SUNSET_CONTROLS", "pad"),
+            ("SUNSET_PROMPTS", "keys"),
+            ("SUNSET_PROMPTS", "xbox"),
+            ("SUNSET_PROMPTS", "playstation"),
+            ("SUNSET_MOUSE_CAMERA", "direct"),
+            ("SUNSET_KEYBOARD_DRIVING", "1"),
+            ("SUNSET_VEHICLE_AUTO_CENTER", "0"),
+        ] {
+            let mut recording = base.clone();
+            recording.env.extend(blob_env([(OsString::from(key), OsString::from(value))].into_iter()));
+            let entries = decode(&bytes, &recording.identity())
+                .unwrap_or_else(|| panic!("{key}={value} invalidated the manifest"));
+            assert_eq!(entries.get(&name(1)), Some(&name(2)));
+        }
+        // A description input still changes the identity.
+        let mut changed = base.clone();
+        changed.env.extend(blob_env(
+            [("SUNSET_SHADER_REPLACE", "1")].into_iter().map(|(k, v)| (OsString::from(k), OsString::from(v))),
+        ));
+        assert!(decode(&bytes, &changed.identity()).is_none());
     }
 
     /// The stall, stack-dump and watchdog switches only change what a run
@@ -705,10 +838,40 @@ mod tests {
             ("SUNSET_STACKS", "10,60"),
             ("SUNSET_STACKS_AT_KILL", "1"),
             ("SUNSET_TITLE_WATCHDOG", "0"),
+            ("SUNSET_ANTILAG2", "1"),
+            ("SUNSET_SWAP_BUFFERS", "3"),
+            ("SUNSET_EVEN_PACING", "1"),
+            ("SUNSET_SWEEP_SETTLE", "1"),
+            ("SUNSET_INLINE_SMALL_COPIES", "1"),
+            ("SUNSET_UMA_SINGLE_COPY", "1"),
+            ("SUNSET_FSR_VERSION", "3.1"),
         ] {
             assert_eq!(with(Some((key, value))), base, "{key}={value} changed the identity");
         }
         assert_ne!(with(Some(("SUNSET_RESOLUTION", "3840x2160"))), base);
+    }
+
+    /// A test harness gives each run its own script file; the path is no input
+    /// of a blob's name, so a run with another path still reads the manifest.
+    /// Only that name is left out: a longer one still changes the identity.
+    #[test]
+    fn changing_the_input_script_reuses_the_warm_manifest() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        for key in ["SUNSET_INPUT_SCRIPT", "Sunset_Input_Script"] {
+            for path in ["C:/runs/a/input.route", "C:/runs/b/input.route", ""] {
+                let mut scripted = base.clone();
+                scripted.env.extend(blob_env([(OsString::from(key), OsString::from(path))].into_iter()));
+                let entries = decode(&bytes, &scripted.identity())
+                    .unwrap_or_else(|| panic!("{key}={path:?} invalidated the manifest"));
+                assert_eq!(entries.get(&name(1)), Some(&name(2)));
+            }
+        }
+        let mut longer = base.clone();
+        longer
+            .env
+            .extend(blob_env([(OsString::from("SUNSET_INPUT_SCRIPT_2"), OsString::from("x"))].into_iter()));
+        assert!(decode(&bytes, &longer.identity()).is_none(), "a longer name changes the identity");
     }
 
     /// No runtime knob, by name or prefix, leaves out of the identity a
@@ -724,6 +887,37 @@ mod tests {
         for knob in RUNTIME_ONLY {
             assert!(!affects_blobs(OsStr::new(knob)), "{knob}");
         }
+        for place in PLACES {
+            assert!(!affects_blobs(OsStr::new(place)), "{place}");
+        }
+        // Whole names only: a longer name that starts with one still counts.
+        assert!(affects_blobs(OsStr::new("SUNSET_INPUT_SCRIPT_2")));
+        assert!(affects_blobs(OsStr::new("SUNSET_CAPTURE_WORLD")));
+    }
+
+    /// A run with its data, captures and input script somewhere else (as a
+    /// test harness or a second install does) keeps the manifest.
+    #[test]
+    fn moving_sunsets_own_folders_reuses_the_warm_manifest() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        let mut moved = base.clone();
+        moved.env.extend(blob_env(
+            [
+                ("SUNSET_DATA_DIR", "D:\\runs\\a\\data"),
+                ("SUNSET_CAPTURE", "\"D:\\runs\\a\\cap\""),
+                ("SUNSET_INPUT_SCRIPT", "0:A;3:A"),
+                ("SUNSET_DLSS_PATH", "D:\\dlss"),
+            ]
+            .into_iter()
+            .map(|(k, v)| (OsString::from(k), OsString::from(v))),
+        ));
+        let entries = decode(&bytes, &moved.identity()).expect("a folder invalidated the manifest");
+        assert_eq!(entries.get(&name(1)), Some(&name(2)));
+        // A shader replacement folder still does.
+        let mut replaced = base.clone();
+        replaced.env.extend(blob_env([(OsString::from("SUNSET_SHADER_REPLACE"), OsString::from("D:\\r"))].into_iter()));
+        assert!(decode(&bytes, &replaced.identity()).is_none());
     }
 
     fn name(n: u8) -> [u8; 16] {

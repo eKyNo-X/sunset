@@ -252,6 +252,11 @@ fn region_information(at: usize) -> Option<RegionInformation> {
 }
 
 win32! {
+    /// In this process only (larp main exports it to the title from its kernel module).
+    fn VirtualAllocEx(_process: HANDLE, lpaddress: *const c_void, dwsize: usize, flallocationtype: u32, flprotect: u32) -> *mut c_void {
+        alloc(Ask { at: lpaddress as usize, size: dwsize, kind: flallocationtype, protect: flprotect, ..Default::default() })
+    }
+
     fn VirtualAlloc(lpaddress: *const c_void, dwsize: usize, flallocationtype: u32, flprotect: u32) -> *mut c_void {
         alloc(Ask { at: lpaddress as usize, size: dwsize, kind: flallocationtype, protect: flprotect, ..Default::default() })
     }

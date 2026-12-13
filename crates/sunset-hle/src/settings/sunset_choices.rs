@@ -14,7 +14,7 @@ const SUNSET_GREY: char = '\u{1}';
 fn sunset_hidden(key: &str) -> bool {
     matches!(
         key,
-        "nvapi_cvv" | "perf_overlay" | "panel_shown" | "panel_scale" | "panel_corner" | "panel_opacity"
+        "nvapi_cvv" | "weather_fix" | "antilag2" | "perf_overlay" | "panel_shown" | "panel_scale" | "panel_corner" | "panel_opacity"
             | "panel_color" | "panel_small_detail"
     )
 }
@@ -69,6 +69,7 @@ const SUNSET_CHECKED: &[&str] = &[
 ];
 #[allow(dead_code)]
 const SUNSET_UNCHECKED: &[&str] = &[
+    "film_grain", "hdr", "hdr_paper_white", "hdr_peak_nits", "lens_flares", "vignette",
     "upscaler_sharpening", "hud_placement", "hud_scale", "exposure", "movie_frame_generation", "texture_detail",
     "skip_intro_movies", "no_aim_vignette", "no_lens_flare", "scaling_mode", "taa", "motion_blur", "motion_blur_limit",
     "motion_blur_scale", "gamma", "sync_interval", "vehicle_auto_center", "sensitivity", "invert_y", "wheel_invert",

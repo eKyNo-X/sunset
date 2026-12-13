@@ -44,9 +44,9 @@ pub fn use_shader_cache(dir: std::path::PathBuf, pipelines: std::path::PathBuf) 
 }
 
 pub use sunset_gpu::pipeline::{
-    Preloaded, configure_graphics_pipeline_residency, listed_bytes, pipeline_cache_dir, preload_progress,
-    preload_title_starts, render_phases_hooked, running_calls_at_crash, save_pipeline_cache, stacks_at_stall,
-    wait_until_all_made,
+    Preloaded, configure_graphics_pipeline_residency, configure_preload_threads, listed_bytes, pipeline_cache_dir,
+    preload_progress, preload_title_starts, render_phases_hooked, running_calls_at_crash, save_pipeline_cache,
+    stacks_at_stall, wait_until_all_made,
 };
 
 /// `sunset play`, before the title starts: its listed pipelines are made now

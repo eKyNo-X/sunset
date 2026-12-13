@@ -55,20 +55,48 @@ macro_rules! assert_layout {
     }};
 }
 
+/// `println!` and `eprintln!` for this crate, over `sunset_core::out`: the
+/// standard ones panic when the write fails (a closed pipe, a full disk),
+/// which from a hook the title calls ends the game. Defined before the
+/// modules, so every one of them says its lines through these. (Tests
+/// keep the standard ones, whose lines the test harness captures.)
+#[cfg(not(test))]
+macro_rules! println {
+    ($($line:tt)*) => {
+        ::sunset_core::out::stdout(format_args!($($line)*))
+    };
+}
+// (In some builds only the tests say a line to the standard error.)
+#[cfg(not(test))]
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    ($($line:tt)*) => {
+        ::sunset_core::out::stderr(format_args!($($line)*))
+    };
+}
+
 pub mod awake;
 // Sunset Linux: the F1 menu's Windows programs (File Explorer, Notepad, PowerShell) done the Linux way.
 #[cfg(sunset_linux)]
 pub mod sunset_linux_desktop;
+mod achievements;
 pub mod firstperson;
+pub mod fov;
 mod host;
 pub mod mousehook;
+pub mod screenfx;
 pub mod modules;
 pub mod inputnames;
 mod registry;
+pub mod playtime;
 pub mod rainrange;
+pub mod namehash;
 pub mod runtime;
 pub mod mapmouse;
+pub mod memcheck;
+pub mod scriptevents;
 pub mod settings;
+pub mod weather;
 pub mod startup;
 pub mod log_zip;
 pub mod save_share;
@@ -77,6 +105,7 @@ pub mod zip;
 pub mod sunset_title_dir; // Sunset (tools/sunset/hooks.py)
 pub mod spatial_fallback;
 pub mod vehicle;
+pub mod actionnames;
 
 pub use host::HostPolicy;
 pub use registry::{HleExport, HleModule, registry};
@@ -95,7 +124,9 @@ pub use sunset_gpu::slfg;
 pub use sunset_gpu::console;
 pub use sunset_gpu::copyback;
 pub use sunset_gpu::descriptor::translate_as_host;
+pub use sunset_gpu::on_wine;
 pub use sunset_gpu::reflex;
+pub use sunset_gpu::antilag;
 pub use sunset_gpu::{fence::wait_on_address, opt_fence_wait};
 pub use modules::xmem::alias_pool_pages;
 pub use sunset_gpu::title_wc_heap;

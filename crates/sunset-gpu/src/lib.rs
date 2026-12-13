@@ -42,6 +42,26 @@ macro_rules! sunset_linux_asm {
     };
 }
 
+/// `println!` and `eprintln!` for this crate, over `sunset_core::out`: the
+/// standard ones panic when the write fails (a closed pipe, a full disk),
+/// which from a hook the title calls ends the game. Defined before the
+/// modules, so every one of them says its lines through these. (Tests
+/// keep the standard ones, whose lines the test harness captures.)
+#[cfg(not(test))]
+macro_rules! println {
+    ($($line:tt)*) => {
+        ::sunset_core::out::stdout(format_args!($($line)*))
+    };
+}
+// (In some builds only the tests say a line to the standard error.)
+#[cfg(not(test))]
+#[allow(unused_macros)]
+macro_rules! eprintln {
+    ($($line:tt)*) => {
+        ::sunset_core::out::stderr(format_args!($($line)*))
+    };
+}
+
 mod submitzones;
 // Sunset Linux: the run tools' per-present rows (`SUNSET_BENCH_CSV`).
 #[cfg(sunset_linux)]
@@ -56,6 +76,8 @@ mod askwhy;
 mod texheap;
 mod sunset_phase; // Sunset (tools/sunset/hooks.py)
 mod sunset_spares; // Sunset (tools/sunset/hooks.py)
+#[cfg(not(sunset_linux))]
+mod sunset_window_diag; // Sunset (tools/sunset/hooks.py)
 mod barriers;
 mod byteviews;
 mod pix;
@@ -64,8 +86,10 @@ mod heaps;
 mod sparse;
 pub mod cardmem;
 mod hostmem;
+mod vkqueue;
 mod poolheap;
 mod ownedslab;
+mod copyheaps;
 pub mod heapfeed;
 /// What ends the host's render passes, counted.
 #[cfg(feature = "diagnostics")]
@@ -96,6 +120,7 @@ mod fsrfg;
 mod mvfg;
 pub mod capture;
 pub mod console;
+pub mod antilag;
 pub mod copyback;
 #[cfg(feature = "diagnostics")]
 mod constcheck;
@@ -122,6 +147,7 @@ pub mod fullscreen;
 mod formatviews;
 mod halves;
 pub mod hdr;
+pub mod hwinfo;
 pub(crate) mod hudless;
 mod host;
 pub mod nvapi;
@@ -147,6 +173,7 @@ pub mod rootsize;
 mod rt;
 mod sampler;
 pub mod screenshot;
+mod sessionwatch;
 pub mod shader_cache;
 pub mod shader_replace;
 pub mod sharpen;
@@ -164,7 +191,7 @@ pub mod texevents;
 mod pickwatch;
 #[cfg(feature = "diagnostics")]
 mod texlevels;
-mod tdr;
+pub mod tdr;
 mod texture;
 mod titleviews;
 pub mod planes;
@@ -179,10 +206,12 @@ pub mod wcdemand;
 mod writers;
 
 pub use host::{
-    WindowMessageHandler, alt_enter, dispatch_presenter_message, on_alt_enter, on_every_report,
-    on_failure, on_frame_thread, on_presenter_message, on_report, set_borderless,
+    WindowMessageHandler, alt_enter, device_removed, dispatch_presenter_message, erase_background,
+    forget_title_window, is_title_window, log_removal_context, note_title_window, on_alt_enter,
+    on_every_report, on_failure, on_frame_thread, on_presenter_message, on_report, on_wine,
+    presentation_hwnd, set_borderless, window_destroyed,
 };
-pub use output_mode::{set_default_present_cap, set_present_size};
+pub use output_mode::{set_default_present_cap, set_output_sizes, set_present_size};
 pub use hostmem::title_wc_heap;
 pub use titleviews::title_memory_view;
 /// `SUNSET_RT=off` (read once): every ray the title traces misses and no structure is
@@ -256,5 +285,15 @@ pub use watch::{
     title_memory_remapping,
     title_memory_view_again, title_memory_view_call, title_memory_view_cut, title_memory_view_short,
 };
+
+#[cfg(any(windows, sunset_linux))]
+pub fn host_is_uma() -> bool {
+    host::is_uma_if_ready()
+}
+
+#[cfg(not(any(windows, sunset_linux)))]
+pub fn host_is_uma() -> bool {
+    false
+}
 
 pub mod hud_layout;

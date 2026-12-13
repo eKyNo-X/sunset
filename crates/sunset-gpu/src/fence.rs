@@ -69,8 +69,8 @@ fn set_event(event: usize) {
     unsafe { windows_sys::Win32::System::Threading::SetEvent(event as *mut c_void) };
 }
 
-type WakeAddress = unsafe extern "win64" fn(*const c_void);
-type WaitAddress = unsafe extern "win64" fn(*const c_void, *const c_void, usize, u32) -> i32;
+type WakeAddress = unsafe extern "system" fn(*const c_void);
+type WaitAddress = unsafe extern "system" fn(*const c_void, *const c_void, usize, u32) -> i32;
 
 struct AddressWait {
     wake: Option<WakeAddress>,
@@ -82,6 +82,16 @@ fn address_wait() -> &'static AddressWait {
 
     static API: OnceLock<AddressWait> = OnceLock::new();
     API.get_or_init(|| {
+        // Sunset Linux: the host has no API-set module to look these up in (both came back
+        // None, so every title fence wait slept its whole timeout, 25 ms since larp 3e9fdb0d):
+        // sunset-linux-rt's own, called directly (12/12). Sunset (tools/sunset/hooks.py)
+        #[cfg(sunset_linux)]
+        return AddressWait {
+            // SAFETY: the same signatures (libc's c_void for std's), both extern "system".
+            wake: Some(unsafe { std::mem::transmute::<usize, WakeAddress>(sunset_linux::sunset_linux_rt::locks::WakeByAddressAll as usize) }),
+            wait: Some(unsafe { std::mem::transmute::<usize, WaitAddress>(sunset_linux::sunset_linux_rt::locks::WaitOnAddress as usize) }),
+        };
+        #[allow(unreachable_code)]
         let name = windows::core::w!("api-ms-win-core-synch-l1-2-0.dll");
         // SAFETY: NUL-terminated library and procedure names. A loaded
         // API set remains available for the life of the process.
